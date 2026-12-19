@@ -15,7 +15,8 @@ def setup_logging() -> None:
     for stream in (sys.stdout, sys.stderr):
         if stream:  # None under pythonw (RAFK.pyw)
             stream.reconfigure(encoding="utf-8", errors="replace")
-    logging.basicConfig(level=logging.INFO, format=FORMAT, datefmt="%H:%M:%S")
+    handler = logging.StreamHandler() if sys.stderr else logging.NullHandler()
+    logging.basicConfig(level=logging.INFO, format=FORMAT, datefmt="%H:%M:%S", handlers=[handler])
 
 
 def add_file_logging(log_file: str) -> None:
@@ -90,6 +91,8 @@ def main() -> int:
             dash = Dashboard(app, cfg.dashboard_port)
         except OSError as exc:
             logging.warning("Tableau de bord indisponible (port %s : %s)", cfg.dashboard_port, exc)
+            if not sys.stdout:  # pythonw: no console either, RAFK would be impossible to stop
+                return 3
     try:
         if dash:
             from .tray import Tray

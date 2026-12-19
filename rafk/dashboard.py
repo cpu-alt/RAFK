@@ -10,7 +10,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__
+from . import __version__, winapi
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +50,7 @@ class Dashboard:
     def stop(self) -> None:
         logging.getLogger().removeHandler(self.logs)
         self.server.shutdown()
+        self.server.server_close()
 
     def open(self) -> None:
         open_app_window(self.url)
@@ -123,7 +124,13 @@ def already_running(port: int) -> bool:
 
 
 def open_app_window(url: str) -> None:
-    """Edge in app mode looks like a small native window; any browser otherwise."""
+    """Edge in app mode looks like a small native window; any browser otherwise.
+    An already open dashboard window is brought back instead of opening another."""
+    for hwnd in winapi.enum_windows():
+        # App-mode windows are titled with the bare page <title>, tabs get " - Microsoft Edge".
+        if winapi.window_title(hwnd) == "RAFK" and winapi.window_class(hwnd).startswith("Chrome_WidgetWin"):
+            winapi.focus_window(hwnd)
+            return
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
         edge = Path(base or "", "Microsoft", "Edge", "Application", "msedge.exe")
         if base and edge.exists():

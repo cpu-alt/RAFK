@@ -12,5 +12,10 @@ sys.argv = [sys.argv[0], "--open"]
 
 from rafk.__main__ import main  # noqa: E402
 
-if main() == 2:
-    ctypes.windll.user32.MessageBoxW(None, "config.toml est invalide : lance RAFK.bat pour voir l'erreur.", "RAFK", 0x10)
+ERRORS = {
+    2: "config.toml est invalide : lance RAFK.bat pour voir l'erreur.",
+    3: "Le port du tableau de bord est déjà pris : change dashboard_port dans config.toml.",
+}
+code = main()
+if code in ERRORS:
+    ctypes.windll.user32.MessageBoxW(None, ERRORS[code], "RAFK", 0x10)
