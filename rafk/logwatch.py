@@ -33,7 +33,8 @@ class LogWatcher:
         return max(logs, key=lambda p: p.stat().st_mtime, default=None)
 
     def poll(self) -> str | None:
-        """Return the first new log line matching a pattern, if any."""
+        """Return the last new log line matching a pattern, if any: the latest
+        event wins (a disconnect followed by a rejoin means connected)."""
         latest = self._latest()
         if latest is None:
             return None
@@ -48,8 +49,9 @@ class LogWatcher:
         # Only consume complete lines; keep a partial last line for next poll.
         end = chunk.rfind(b"\n") + 1
         self._offset += end
+        found = None
         for line in chunk[:end].decode("utf-8", errors="ignore").splitlines():
             lower = line.lower()
             if any(p in lower for p in self.patterns):
-                return line.strip()
-        return None
+                found = line.strip()
+        return found

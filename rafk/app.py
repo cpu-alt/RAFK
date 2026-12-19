@@ -14,6 +14,9 @@ from .scheduler import Decision, backoff, decide
 log = logging.getLogger(__name__)
 
 TICK_SECONDS = 1.0
+# Line Roblox writes once connected to a game server, also after "Reconnect" in
+# the same window: it ends a detected disconnect.
+JOINED_PATTERN = "Connection accepted from"
 # Windows stamps injected input slightly after SendInput returns.
 OWN_INPUT_GRACE_MS = 1000
 
@@ -52,7 +55,8 @@ class AntiAfk:
         # Tick of the last input we believe came from the user, not from us.
         self._user_input_tick = winapi.last_input_tick()
         self._own_input_until = self._user_input_tick
-        self.logwatch = LogWatcher(cfg.disconnect_patterns) if cfg.detect_disconnect else None
+        self.logwatch = LogWatcher([*cfg.disconnect_patterns, JOINED_PATTERN]) if cfg.detect_disconnect else None
+        self._killed: set[int] = set()
         self._no_window_since: float | None = None
         self._next_launch_at = 0.0
         self._launch_attempts = 0
@@ -87,6 +91,8 @@ class AntiAfk:
                         log.warning("Aucune fenêtre Roblox à réveiller")
                 elif not self.paused.is_set():
                     self.tick()
+                else:  # paused: no actions, but keep the disconnect status true
+                    self._check_disconnect(roblox.find_game_windows(self.cfg.process_names))
                 self._last_error = ""
             except Exception as exc:  # RAFK runs unattended for hours: one bad tick must not end it
                 if repr(exc) != self._last_error:  # once per distinct error, not every second
@@ -279,16 +285,24 @@ class AntiAfk:
             self._relaunch(now)
 
     def _check_disconnect(self, found: list[roblox.GameWindow]) -> None:
-        if not self.logwatch:
-            return
-        line = self.logwatch.poll()
-        if not line or not found:
-            return
-        log.error("Déconnexion détectée dans les logs Roblox : %s", line[:200])
-        self.notifier.send("⚠️ Déconnecté du jeu")
-        self.disconnected = True
-        if self.cfg.place_id and self.cfg.auto_rejoin:
-            roblox.kill({w.pid for w in found})
+        line = self.logwatch.poll() if self.logwatch and found else None
+        if line and JOINED_PATTERN.lower() in line.lower():
+            if self.disconnected:
+                log.info("Reconnecté au jeu")
+                self.disconnected = False
+                now = time.monotonic()
+                for state in self.windows.values():  # a new server session starts a fresh idle timer
+                    state.last_activity = now
+        elif line:
+            log.error("Déconnexion détectée dans les logs Roblox : %s", line[:200])
+            self.notifier.send("⚠️ Déconnecté du jeu")
+            self.disconnected = True
+        # Relaunch only when not paused: a disconnect seen during a pause is handled on resume.
+        if self.disconnected and self.cfg.place_id and self.cfg.auto_rejoin and not self.paused.is_set():
+            pids = {w.pid for w in found} - self._killed
+            if pids:
+                self._killed |= pids
+                roblox.kill(pids)
 
     def _relaunch(self, now: float) -> None:
         ghosts = roblox.windowless_pids(self.cfg.process_names)
