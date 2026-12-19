@@ -21,9 +21,10 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
   lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
   de flash à l'écran.
 - **Tableau de bord + icône dans la zone de notification** (la petite flèche
-  de la barre des tâches) : clic gauche pour ouvrir le tableau de bord (jauge
-  du kick, prochaine action, stats, journal), clic droit pour agir, mettre en
-  pause ou quitter.
+  de la barre des tâches) : clic gauche pour ouvrir un petit panneau au-dessus
+  de l'horloge (prochaine action, jauge du kick, boutons agir/pause, mode
+  invisible), clic droit pour agir, mettre en pause ou quitter. L'icône ferme
+  les yeux quand RAFK est en pause.
 - **Multi-comptes** : gère toutes les fenêtres Roblox ouvertes.
 - **Auto-rejoin** : si Roblox se ferme, crash ou se fige, RAFK nettoie les
   processus bloqués et relance le jeu (avec backoff 1 → 10 min).

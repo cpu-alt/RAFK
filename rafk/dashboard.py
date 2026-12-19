@@ -5,6 +5,7 @@ import logging
 import os
 import subprocess
 import threading
+import time
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -98,8 +99,9 @@ def _make_handler(dash: Dashboard):
                 return self._send(403, b"", "text/plain")
             if self.path == "/api/state":
                 return self._json(dash.state())
-            if self.path in FILES:
-                name, ctype = FILES[self.path]
+            path = self.path.split("?")[0]  # ?v=N only busts the browser's favicon cache
+            if path in FILES:
+                name, ctype = FILES[path]
                 return self._send(200, (HERE / name).read_bytes(), ctype)
             self._send(404, b"", "text/plain")
 
@@ -123,17 +125,41 @@ def already_running(port: int) -> bool:
         return False
 
 
-def open_app_window(url: str) -> None:
-    """Edge in app mode looks like a small native window; any browser otherwise.
-    An already open dashboard window is brought back instead of opening another."""
+# Outer size of the dashboard window, in logical pixels: just fits the compact page.
+WINDOW_SIZE = (316, 232)
+
+
+def _dashboard_window() -> int:
     for hwnd in winapi.enum_windows():
         # App-mode windows are titled with the bare page <title>, tabs get " - Microsoft Edge".
         if winapi.window_title(hwnd) == "RAFK" and winapi.window_class(hwnd).startswith("Chrome_WidgetWin"):
-            winapi.focus_window(hwnd)
+            return hwnd
+    return 0
+
+
+def _dock_when_open(timeout: float = 10) -> None:
+    # Edge ignores --window-size when it already runs: size and place the window ourselves.
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        hwnd = _dashboard_window()
+        if hwnd:
+            winapi.dock_bottom_right(hwnd, *WINDOW_SIZE)
+            winapi.focus_window(hwnd)  # Edge opens it behind other windows when RAFK isn't foreground
             return
+        time.sleep(0.1)
+
+
+def open_app_window(url: str) -> None:
+    """Edge in app mode looks like a small native panel above the clock; any browser
+    otherwise. An already open dashboard window is brought back instead of opening another."""
+    hwnd = _dashboard_window()
+    if hwnd:
+        winapi.focus_window(hwnd)
+        return
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
         edge = Path(base or "", "Microsoft", "Edge", "Application", "msedge.exe")
         if base and edge.exists():
-            subprocess.Popen([str(edge), f"--app={url}", "--window-size=440,760"])
+            subprocess.Popen([str(edge), f"--app={url}"])
+            threading.Thread(target=_dock_when_open, daemon=True).start()
             return
     webbrowser.open(url)

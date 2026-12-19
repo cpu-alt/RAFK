@@ -41,6 +41,7 @@ class DashboardTests(unittest.TestCase):
 
     def test_serves_page_and_state(self):
         self.assertEqual(self.call("/")[0], 200)
+        self.assertEqual(self.call("/icon.ico?v=2")[0], 200)
         status, body = self.call("/api/state")
         self.assertEqual(status, 200)
         self.assertFalse(json.loads(body)["paused"])

@@ -19,6 +19,10 @@ KEYEVENTF_SCANCODE = 0x0008
 # to it (the usual Alt tap opens menus in Chrome, Office, Explorer…).
 VK_UNASSIGNED = 0x0E
 
+SPI_GETWORKAREA = 0x0030
+SWP_NOZORDER = 0x0004
+DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+
 GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
 LWA_ALPHA = 0x2
@@ -184,6 +188,17 @@ def focus_window(hwnd: int, attempts: int = 5) -> bool:
 
 def minimize_window(hwnd: int) -> None:
     user32.ShowWindow(hwnd, SW_MINIMIZE)
+
+
+def dock_bottom_right(hwnd: int, width: int, height: int, margin: int = 12) -> None:
+    """Size a window (logical px) and put it above the notification area."""
+    # Per-monitor DPI aware for this thread only, so sizes and the work area are real pixels.
+    user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2))
+    scale = (user32.GetDpiForWindow(hwnd) or 96) / 96
+    area = wintypes.RECT()
+    user32.SystemParametersInfoW(SPI_GETWORKAREA, 0, ctypes.byref(area), 0)
+    w, h, m = round(width * scale), round(height * scale), round(margin * scale)
+    user32.SetWindowPos(hwnd, None, area.right - w - m, area.bottom - h - m, w, h, SWP_NOZORDER)
 
 
 def is_layered(hwnd: int) -> bool:
