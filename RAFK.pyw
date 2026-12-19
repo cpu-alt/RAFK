@@ -14,9 +14,9 @@ sys.argv = [sys.argv[0], "--open"]
 from rafk.__main__ import main  # noqa: E402
 
 ERRORS = {
-    1: "RAFK s'est arrêté sur une erreur. Détails dans %LOCALAPPDATA%\\RAFK\\rafk.log",
-    2: "config.toml est invalide : lance RAFK.bat pour voir l'erreur.",
-    3: "Le port du tableau de bord est déjà pris : change dashboard_port dans config.toml.",
+    1: "RAFK stopped on an error. Details in %LOCALAPPDATA%\\RAFK\\rafk.log",
+    2: "config.toml is invalid: run RAFK.bat to see the error.",
+    3: "The dashboard port is already in use: change dashboard_port in config.toml.",
 }
 try:
     code = main()

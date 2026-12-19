@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -109,15 +109,15 @@
 </header>
 
 <div class="next" aria-live="polite"><span id="label">&nbsp;</span><b id="value"></b></div>
-<div class="track" id="track" role="progressbar" aria-label="Temps avant le kick Roblox" aria-valuemin="0" aria-valuemax="1200">
+<div class="track" id="track" role="progressbar" aria-label="Time before Roblox kicks you" aria-valuemin="0" aria-valuemax="1200">
   <div class="kick" id="kick"></div><div class="fill" id="fill"></div><div class="marker" id="marker"></div>
 </div>
-<div class="legend"><span id="idle">&nbsp;</span><span>kick à 20 min</span></div>
+<div class="legend"><span id="idle">&nbsp;</span><span>kick at 20 min</span></div>
 
 <div class="row">
   <button class="btn primary" id="nudge" type="button">
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1 3 9h4l-1 6 6-8H8l1-6Z" fill="currentColor"/></svg>
-    <span>Agir maintenant</span>
+    <span>Act now</span>
   </button>
   <button class="btn square" id="pause" type="button">
     <svg viewBox="0 0 16 16" aria-hidden="true" id="pause-ico" fill="currentColor"></svg>
@@ -125,10 +125,10 @@
 </div>
 
 <footer>
-  <label><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Mode invisible</label>
+  <label><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Stealth mode</label>
 </footer>
 
-<div class="offline" role="alert"><strong>RAFK n'est plus lancé</strong><span>Relance RAFK.pyw</span></div>
+<div class="offline" role="alert"><strong>RAFK is not running</strong><span>Start RAFK.pyw again</span></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
@@ -147,14 +147,14 @@ const pick = (s) => [...s.windows].sort((a, b) => b.elapsed - a.elapsed)[0];
 
 // [label, value]: a countdown with its label, or a single phrase (value null).
 function headline(s, w) {
-  if (s.paused) return ["En pause", null];
-  if (s.disconnected) return [s.place_id ? "Déconnecté, relance…" : "Déconnecté du jeu", null];
-  if (!w) return [s.place_id ? "Relance du jeu prévue" : "Ouvre Roblox", null];
-  if (w.hung) return ["Roblox ne répond plus", null];
-  if (w.focused && w.elapsed < 5) return ["Tu joues", null];
+  if (s.paused) return ["Paused", null];
+  if (s.disconnected) return [s.place_id ? "Disconnected, rejoining…" : "Disconnected", null];
+  if (!w) return [s.place_id ? "Rejoin scheduled" : "Open Roblox", null];
+  if (w.hung) return ["Roblox is not responding", null];
+  if (w.focused && w.elapsed < 5) return ["You're playing", null];
   const left = w.interval - w.elapsed;
-  if (left > 0) return ["Prochaine action", clock(left)];
-  return ["Dès que tu lâches le PC", clock(s.force_after - w.elapsed)];
+  if (left > 0) return ["Next action in", clock(left)];
+  return ["Forced in", clock(s.force_after - w.elapsed)];
 }
 
 function render(s) {
@@ -163,8 +163,8 @@ function render(s) {
   document.body.classList.remove("is-offline");
 
   const status = $("status");
-  const [tone, text] = s.paused ? ["paused", "En pause"] : s.disconnected ? ["error", "Déconnecté"]
-    : s.windows.length ? ["active", "Actif"] : ["idle", "En attente"];
+  const [tone, text] = s.paused ? ["paused", "Paused"] : s.disconnected ? ["error", "Disconnected"]
+    : s.windows.length ? ["active", "Active"] : ["idle", "Waiting"];
   status.dataset.tone = tone;
   status.textContent = text;
 
@@ -185,9 +185,9 @@ function render(s) {
     : elapsed >= s.force_after ? "var(--red)" : elapsed >= w.interval ? "var(--amber)" : "var(--blue)");
   $("marker").style.left = w ? pct(w.interval) : "-4px";
   $("track").setAttribute("aria-valuenow", Math.round(elapsed));
-  $("idle").textContent = w ? `inactif depuis ${Math.floor(elapsed / 60)} min` : "aucune fenêtre Roblox";
+  $("idle").textContent = w ? `idle for ${Math.floor(elapsed / 60)} min` : "no Roblox window";
 
-  const n = `${s.nudges} action${s.nudges > 1 ? "s" : ""}${s.windows.length > 1 ? `, ${s.windows.length} fenêtres` : ""}`;
+  const n = `${s.nudges} action${s.nudges === 1 ? "" : "s"}${s.windows.length > 1 ? `, ${s.windows.length} windows` : ""}`;
   const count = $("count");
   if (count.textContent !== n) {
     count.innerHTML = `<span>${n}</span>`;
@@ -195,7 +195,7 @@ function render(s) {
   }
 
   const pause = $("pause");
-  const pauseLabel = s.paused ? "Reprendre" : "Mettre en pause";
+  const pauseLabel = s.paused ? "Resume" : "Pause";
   if (pause.getAttribute("aria-label") !== pauseLabel) {
     pause.setAttribute("aria-label", pauseLabel);
     pause.title = `${pauseLabel} (F8)`;
@@ -226,16 +226,16 @@ async function act(action) {
 function finishNudge(ok) {
   const btn = $("nudge");
   btn.setAttribute("aria-busy", "false");
-  btn.querySelector("span").textContent = ok ? "Fait" : "Aucun jeu ouvert";
+  btn.querySelector("span").textContent = ok ? "Done" : "No game open";
   nudgeWait = null;
-  setTimeout(() => { btn.querySelector("span").textContent = "Agir maintenant"; }, 1500);
+  setTimeout(() => { btn.querySelector("span").textContent = "Act now"; }, 1500);
 }
 
 $("nudge").addEventListener("click", () => {
   if (!state) return;
   const btn = $("nudge");
   btn.setAttribute("aria-busy", "true");
-  btn.querySelector("span").textContent = "En cours…";
+  btn.querySelector("span").textContent = "Working…";
   nudgeWait = { count: state.nudges, until: Date.now() + 4000 };
   act("nudge");
 });

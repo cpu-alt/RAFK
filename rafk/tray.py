@@ -132,11 +132,11 @@ class Tray:
         paused = self.app.paused.is_set()
         n = len(self.app.windows)
         if paused:
-            tip = "RAFK en pause"
+            tip = "RAFK is paused"
         elif n:
-            tip = f"RAFK garde {n} fenêtre{'s' if n > 1 else ''} Roblox"
+            tip = f"RAFK is guarding {n} Roblox window{'s' if n > 1 else ''}"
         else:
-            tip = "RAFK attend Roblox"
+            tip = "RAFK is waiting for Roblox"
         return paused, tip
 
     def _notify(self, action: int) -> None:
@@ -152,11 +152,11 @@ class Tray:
     def _menu(self) -> None:
         paused = self.app.paused.is_set()
         menu = user32.CreatePopupMenu()
-        user32.AppendMenuW(menu, MF_STRING, CMD_OPEN, "Ouvrir le tableau de bord")
-        user32.AppendMenuW(menu, MF_STRING, CMD_NUDGE, "Agir maintenant")
-        user32.AppendMenuW(menu, MF_STRING, CMD_PAUSE, "Reprendre" if paused else "Mettre en pause")
+        user32.AppendMenuW(menu, MF_STRING, CMD_OPEN, "Open dashboard")
+        user32.AppendMenuW(menu, MF_STRING, CMD_NUDGE, "Act now")
+        user32.AppendMenuW(menu, MF_STRING, CMD_PAUSE, "Resume" if paused else "Pause")
         user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
-        user32.AppendMenuW(menu, MF_STRING, CMD_QUIT, "Quitter RAFK")
+        user32.AppendMenuW(menu, MF_STRING, CMD_QUIT, "Quit RAFK")
         user32.SetMenuDefaultItem(menu, CMD_OPEN, 0)
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
