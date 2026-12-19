@@ -129,6 +129,9 @@ class AntiAfk:
         for w in found:
             if w.hwnd not in self.windows:
                 log.info("Fenêtre Roblox détectée : %r (pid %s)", w.title, w.pid)
+                if winapi.is_layered(w.hwnd):
+                    # Left invisible by a RAFK killed mid-action (Roblox itself never is layered).
+                    winapi.set_invisible(w.hwnd, False)
                 self.windows[w.hwnd] = WindowState(last_activity=now, interval=self._interval())
                 self._launch_attempts = 0
 
@@ -148,29 +151,45 @@ class AntiAfk:
 
     def _nudge(self, hwnds: list[int]) -> None:
         previous = winapi.foreground_window()
+        if not (self.cfg.restore_focus and previous not in hwnds and winapi.is_window(previous)):
+            previous = 0
         now = time.monotonic()
         try:
             for hwnd in hwnds:
-                was_minimized = winapi.is_minimized(hwnd)
-                if not winapi.focus_window(hwnd):
-                    log.warning("Impossible de mettre Roblox au premier plan (%s)", hwnd)
+                spec = self._nudge_window(hwnd, previous)
+                if spec is None:
                     continue
-                time.sleep(0.3)
-                spec = random.choice(self.cfg.actions)
-                actions.resolve(spec)()
                 self.stats.nudges += 1
                 log.info("Action « %s » envoyée (fenêtre %s)", spec, hwnd)
-                if was_minimized and self.cfg.restore_minimized:
-                    winapi.minimize_window(hwnd)
                 if hwnd in self.windows:
                     state = self.windows[hwnd]
                     state.last_activity = now
                     state.interval = self._interval()
                     state.postponed_logged = False
-            if self.cfg.restore_focus and previous and previous not in hwnds and winapi.is_window(previous):
-                winapi.focus_window(previous)
         finally:
             self._own_input_until = winapi.tick_ms()
+
+    def _nudge_window(self, hwnd: int, previous: int) -> str | None:
+        """Focus Roblox, act, give focus back. In stealth mode Roblox stays
+        fully transparent meanwhile: Roblox only reads input while focused."""
+        was_minimized = winapi.is_minimized(hwnd)
+        if self.cfg.stealth:
+            winapi.set_invisible(hwnd, True)
+        try:
+            if not winapi.focus_window(hwnd):
+                log.warning("Impossible de mettre Roblox au premier plan (%s)", hwnd)
+                return None
+            time.sleep(0.15)
+            spec = random.choice(self.cfg.actions)
+            actions.resolve(spec)()
+            if was_minimized and self.cfg.restore_minimized:
+                winapi.minimize_window(hwnd)
+            if previous:
+                winapi.focus_window(previous)
+            return spec
+        finally:
+            if self.cfg.stealth:
+                winapi.set_invisible(hwnd, False)
 
     # --- watchdog & rejoin --------------------------------------------------
 

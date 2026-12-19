@@ -16,6 +16,10 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
   avant de prendre le focus, et ne force l'action qu'avant le kick. Si tu joues,
   il ne fait rien. Le focus revient ensuite sur ta fenêtre, et Roblox est
   re-minimisé s'il l'était.
+- **Invisible** (`stealth`) : Roblox n'accepte les touches que s'il a le focus
+  (testé : touches et molette envoyées en arrière-plan sont ignorées). RAFK le
+  lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
+  de flash à l'écran.
 - **Multi-comptes** : gère toutes les fenêtres Roblox ouvertes.
 - **Auto-rejoin** : si Roblox se ferme, crash ou se fige, RAFK nettoie les
   processus bloqués et relance le jeu (avec backoff 1 → 10 min).

@@ -17,6 +17,10 @@ KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_SCANCODE = 0x0008
 VK_MENU = 0x12
 
+GWL_EXSTYLE = -20
+WS_EX_LAYERED = 0x00080000
+LWA_ALPHA = 0x2
+
 SW_MINIMIZE = 6
 SW_RESTORE = 9
 
@@ -177,6 +181,20 @@ def focus_window(hwnd: int, attempts: int = 5) -> bool:
 
 def minimize_window(hwnd: int) -> None:
     user32.ShowWindow(hwnd, SW_MINIMIZE)
+
+
+def is_layered(hwnd: int) -> bool:
+    return bool(user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED)
+
+
+def set_invisible(hwnd: int, invisible: bool) -> None:
+    """Fully transparent but still focusable and still receiving input."""
+    style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+    if invisible:
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_LAYERED)
+        user32.SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA)
+    else:
+        user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED)
 
 
 # --- Processes ---------------------------------------------------------------

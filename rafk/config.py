@@ -24,6 +24,7 @@ class Config:
     process_names: list[str] = field(default_factory=lambda: ["RobloxPlayerBeta.exe"])
     restore_focus: bool = True
     restore_minimized: bool = True
+    stealth: bool = True
     place_id: int | None = None
     auto_rejoin: bool = True
     rejoin_after_seconds: int = 30

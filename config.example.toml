@@ -23,6 +23,9 @@ force_after_seconds = 1080    # doit rester < 1200
 
 restore_focus = true          # rend le focus à ta fenêtre après l'action
 restore_minimized = true      # re-minimise Roblox s'il l'était
+# Roblox n'accepte les touches que s'il a le focus : RAFK le prend ~0,3 s, mais
+# rend la fenêtre transparente pendant ce temps, tu ne la vois jamais passer.
+stealth = true
 
 process_names = ["RobloxPlayerBeta.exe"]
 
