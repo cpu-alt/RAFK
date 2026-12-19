@@ -15,7 +15,9 @@ INPUT_KEYBOARD = 1
 KEYEVENTF_EXTENDEDKEY = 0x0001
 KEYEVENTF_KEYUP = 0x0002
 KEYEVENTF_SCANCODE = 0x0008
-VK_MENU = 0x12
+# Unassigned virtual key: injecting it lifts the foreground lock, and no app reacts
+# to it (the usual Alt tap opens menus in Chrome, Office, Explorer…).
+VK_UNASSIGNED = 0x0E
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED = 0x00080000
@@ -159,17 +161,18 @@ def foreground_window() -> int:
 def focus_window(hwnd: int, attempts: int = 5) -> bool:
     if is_minimized(hwnd):
         user32.ShowWindow(hwnd, SW_RESTORE)
-    for _ in range(attempts):
+    for attempt in range(attempts):
         if foreground_window() == hwnd:
             return True
-        # Windows only lets the foreground thread change focus: borrow its input
-        # state, and tap Alt, which also lifts the foreground lock.
+        # Windows only lets the foreground thread change focus: borrow its input state.
+        # That is enough in practice; if not, a harmless keystroke lifts the lock.
+        if attempt:
+            user32.keybd_event(VK_UNASSIGNED, 0, 0, 0)
+            user32.keybd_event(VK_UNASSIGNED, 0, KEYEVENTF_KEYUP, 0)
         fg_thread = user32.GetWindowThreadProcessId(foreground_window(), None)
         own_thread = kernel32.GetCurrentThreadId()
         attached = fg_thread and fg_thread != own_thread and user32.AttachThreadInput(own_thread, fg_thread, True)
         try:
-            user32.keybd_event(VK_MENU, 0, 0, 0)
-            user32.keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0)
             user32.BringWindowToTop(hwnd)
             user32.SetForegroundWindow(hwnd)
         finally:

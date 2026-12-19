@@ -29,14 +29,16 @@ class Config:
     auto_rejoin: bool = True
     rejoin_after_seconds: int = 30
     hang_timeout_seconds: int = 90
-    detect_disconnect: bool = False
-    # 277/279: connection lost, 267: kicked. 285 (you left) is deliberately absent.
+    detect_disconnect: bool = True
+    # Lines current Roblox clients write (checked against real logs, 12/2026):
+    # 277/279 connection lost, 278 idle kick, 267 kicked. 285 (you left) is deliberately absent.
     disconnect_patterns: list[str] = field(
         default_factory=lambda: [
-            "Lost connection with reason",
-            "Sending disconnect with reason: 277",
-            "Sending disconnect with reason: 279",
-            "Sending disconnect with reason: 267",
+            "disconnect reason to 277",
+            "disconnect reason to 278",
+            "disconnect reason to 279",
+            "disconnect reason to 267",
+            "Lost connection to the game server",
         ]
     )
     launch_wait_seconds: int = 90

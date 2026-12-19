@@ -30,6 +30,21 @@ class LogWatcherTests(unittest.TestCase):
         self.assertIn("277", watcher.poll())
         self.assertIsNone(watcher.poll())
 
+    def test_default_patterns_match_real_roblox_lines(self):
+        from rafk.config import Config
+
+        watcher = LogWatcher(Config().disconnect_patterns, self.dir)
+        real = {
+            "278": "2026-12-19T11:06:40.455Z,4258.455078,2538,6,Info [DFLog::NetworkClient] "
+            "Client:Disconnect setting replicator disconnect reason to 278\n",
+            "lost": "... disconnected with reason: Lost connection to the game server, please reconnect\n",
+        }
+        for key, line in real.items():
+            self.write("s.log", line)
+            self.assertIsNotNone(watcher.poll(), key)
+        self.write("s.log", "Client:Disconnect setting replicator disconnect reason to 285\n")
+        self.assertIsNone(watcher.poll(), "285 = you left: must not trigger a relaunch")
+
     def test_waits_for_complete_line(self):
         watcher = LogWatcher(PATTERNS, self.dir)
         self.write("s.log", "Lost connection with")

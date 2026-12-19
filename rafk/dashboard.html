@@ -48,6 +48,7 @@
   .pill[data-tone="active"]::before { animation: breathe 2.4s ease-in-out infinite; }
   .pill[data-tone="paused"] { --tone: var(--amber); }
   .pill[data-tone="idle"] { --tone: var(--muted); }
+  .pill[data-tone="error"] { --tone: var(--red); }
   @keyframes breathe { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 25%, transparent); } }
 
   /* Hero */
@@ -251,6 +252,10 @@ function hero(s) {
     const sub = s.place_id ? `Le jeu ${s.place_id} sera relancé automatiquement.` : "Ouvre Roblox : RAFK le prendra en charge tout seul.";
     return { key: "none", label: "En attente", value: "Aucun jeu ouvert", sub };
   }
+  if (s.disconnected) {
+    const sub = s.place_id ? "RAFK relance le jeu automatiquement." : "Reconnecte-toi : RAFK reprendra tout seul.";
+    return { key: "disconnected", label: "Roblox est", value: "Déconnecté", sub };
+  }
   if (w.hung) return { key: "hung", label: "Roblox", value: "Ne répond plus", sub: "RAFK le relancera s'il reste figé." };
   if (w.focused && w.elapsed < 5) return { key: "playing", label: "Tu joues", value: "RAFK attend", sub: "Il reprendra quand tu lâcheras le jeu." };
   const left = w.interval - w.elapsed;
@@ -343,7 +348,8 @@ function render(s) {
   document.body.classList.remove("is-offline");
   $("version").textContent = `v${s.version}`;
   const status = $("status");
-  const [tone, label] = s.paused ? ["paused", "En pause"] : s.windows.length ? ["active", "Actif"] : ["idle", "En attente"];
+  const [tone, label] = s.paused ? ["paused", "En pause"] : s.disconnected ? ["error", "Déconnecté"]
+    : s.windows.length ? ["active", "Actif"] : ["idle", "En attente"];
   status.dataset.tone = tone;
   status.textContent = label;
   renderHero(s);

@@ -39,11 +39,11 @@ rejoin_after_seconds = 30     # délai sans fenêtre avant de relancer
 hang_timeout_seconds = 90     # Roblox figé depuis X s -> tué puis relancé
 launch_wait_seconds = 90
 
-# Expérimental : lit les logs Roblox pour détecter « Disconnected » (erreur 277…)
-# et relancer même si la fenêtre reste ouverte. Nécessite place_id.
-detect_disconnect = false
-# Motifs cherchés dans les logs (277/279 = connexion perdue, 267 = kick) :
-# disconnect_patterns = ["Lost connection with reason", "Sending disconnect with reason: 277"]
+# Lit les logs Roblox pour repérer l'écran « Disconnected » (connexion perdue,
+# kick pour inactivité 278…) : notifie, et relance le jeu si place_id est réglé.
+detect_disconnect = true
+# Motifs cherchés dans les logs (277/279 = connexion perdue, 278 = inactivité, 267 = kick) :
+# disconnect_patterns = ["disconnect reason to 277", "Lost connection to the game server"]
 
 # --- Confort -----------------------------------------------------------------
 

@@ -1,6 +1,8 @@
 import argparse
 import logging
+import os
 import sys
+import threading
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -17,6 +19,17 @@ def setup_logging() -> None:
             stream.reconfigure(encoding="utf-8", errors="replace")
     handler = logging.StreamHandler() if sys.stderr else logging.NullHandler()
     logging.basicConfig(level=logging.INFO, format=FORMAT, datefmt="%H:%M:%S", handlers=[handler])
+    # Errors in the tray/hotkey/dashboard threads would otherwise vanish without a console.
+    threading.excepthook = lambda a: logging.error(
+        "Erreur dans le fil %s", a.thread.name if a.thread else "?", exc_info=(a.exc_type, a.exc_value, a.exc_traceback)
+    )
+
+
+def default_log_file() -> Path:
+    """Where RAFK logs when it has no console (RAFK.pyw) and no log_file is set."""
+    folder = Path(os.environ.get("LOCALAPPDATA", "."), "RAFK")
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "rafk.log"
 
 
 def add_file_logging(log_file: str) -> None:
@@ -65,8 +78,9 @@ def main() -> int:
     except (ValueError, OSError) as exc:
         print(f"Config invalide ({args.config}) : {exc}", file=sys.stderr)
         return 2
-    if cfg.log_file:
-        add_file_logging(cfg.log_file)
+    log_file = cfg.log_file or ("" if sys.stderr else str(default_log_file()))
+    if log_file:
+        add_file_logging(log_file)
     if args.place:
         cfg.place_id = args.place
 

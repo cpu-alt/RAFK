@@ -56,6 +56,10 @@ class AntiAfk:
         self._no_window_since: float | None = None
         self._next_launch_at = 0.0
         self._launch_attempts = 0
+        # Set when Roblox's log shows a disconnect: the window stays open on the
+        # "Disconnected" dialog, so nudging it is pointless until a new one appears.
+        self.disconnected = False
+        self._last_error = ""
 
     # --- public -------------------------------------------------------------
 
@@ -76,12 +80,18 @@ class AntiAfk:
         )
         self.notifier.send("🟢 RAFK démarré")
         while not self.stopping.wait(TICK_SECONDS):
-            if self._nudge_requested.is_set():
-                self._nudge_requested.clear()
-                if not self.nudge_once():
-                    log.warning("Aucune fenêtre Roblox à réveiller")
-            elif not self.paused.is_set():
-                self.tick()
+            try:
+                if self._nudge_requested.is_set():
+                    self._nudge_requested.clear()
+                    if not self.nudge_once():
+                        log.warning("Aucune fenêtre Roblox à réveiller")
+                elif not self.paused.is_set():
+                    self.tick()
+                self._last_error = ""
+            except Exception as exc:  # RAFK runs unattended for hours: one bad tick must not end it
+                if repr(exc) != self._last_error:  # once per distinct error, not every second
+                    log.exception("Erreur inattendue, RAFK continue")
+                    self._last_error = repr(exc)
 
     def stop(self) -> None:
         self.stopping.set()
@@ -105,6 +115,7 @@ class AntiAfk:
             "kick": ROBLOX_KICK_SECONDS,
             "force_after": self.cfg.force_after_seconds,
             "place_id": self.cfg.place_id,
+            "disconnected": self.disconnected,
             "windows": [
                 {
                     "hwnd": hwnd,
@@ -137,7 +148,7 @@ class AntiAfk:
         user_idle = self._user_idle_seconds()
         foreground = winapi.foreground_window()
         due: list[int] = []
-        for hwnd, state in self.windows.items():
+        for hwnd, state in ({} if self.disconnected else self.windows).items():
             decision = decide(
                 elapsed=now - state.last_activity,
                 interval=state.interval,
@@ -173,6 +184,7 @@ class AntiAfk:
                     winapi.set_invisible(w.hwnd, False)
                 self.windows[w.hwnd] = WindowState(last_activity=now, interval=self._interval(), pid=w.pid, title=w.title)
                 self._launch_attempts = 0
+                self.disconnected = False
 
     def _interval(self) -> float:
         j = self.cfg.jitter_seconds
@@ -274,6 +286,7 @@ class AntiAfk:
             return
         log.error("Déconnexion détectée dans les logs Roblox : %s", line[:200])
         self.notifier.send("⚠️ Déconnecté du jeu")
+        self.disconnected = True
         if self.cfg.place_id and self.cfg.auto_rejoin:
             roblox.kill({w.pid for w in found})
 

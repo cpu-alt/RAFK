@@ -27,8 +27,9 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
 - **Multi-comptes** : gère toutes les fenêtres Roblox ouvertes.
 - **Auto-rejoin** : si Roblox se ferme, crash ou se fige, RAFK nettoie les
   processus bloqués et relance le jeu (avec backoff 1 → 10 min).
-- **Détection de déconnexion** (expérimental) : lit les logs Roblox pour
-  repérer l'écran « Disconnected » et relancer.
+- **Détection de déconnexion** : lit les logs Roblox pour repérer l'écran
+  « Disconnected » (connexion perdue, kick pour inactivité…), te prévient et
+  relance le jeu si `place_id` est réglé.
 - **Anti-veille** : empêche le PC de s'endormir tant que RAFK tourne.
 - **Pause/reprise** avec **F8**.
 - **Notifications Discord** (démarrage, crash, relance, arrêt + stats).
