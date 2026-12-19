@@ -20,6 +20,10 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
   (testé : touches et molette envoyées en arrière-plan sont ignorées). RAFK le
   lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
   de flash à l'écran.
+- **Tableau de bord + icône dans la zone de notification** (la petite flèche
+  de la barre des tâches) : clic gauche pour ouvrir le tableau de bord (jauge
+  du kick, prochaine action, stats, journal), clic droit pour agir, mettre en
+  pause ou quitter.
 - **Multi-comptes** : gère toutes les fenêtres Roblox ouvertes.
 - **Auto-rejoin** : si Roblox se ferme, crash ou se fige, RAFK nettoie les
   processus bloqués et relance le jeu (avec backoff 1 → 10 min).
@@ -42,7 +46,11 @@ copy config.example.toml config.toml
 
 ## Utilisation
 
-Le plus simple : double-clique sur **`RAFK.bat`**.
+Le plus simple : double-clique sur **`RAFK.pyw`**. Pas de console : RAFK se
+range dans la zone de notification et ouvre son tableau de bord. Le relancer
+alors qu'il tourne rouvre simplement le tableau de bord.
+
+`RAFK.bat` lance RAFK avec une console (pratique pour voir une erreur de config).
 
 En ligne de commande :
 
@@ -53,6 +61,7 @@ En ligne de commande :
 | `python -m rafk --list` | diagnostic : fenêtres et processus Roblox détectés |
 | `python -m rafk --once` | une seule action puis quitte (test) |
 | `python -m rafk -c autre.toml` | autre fichier de config |
+| `python -m rafk --open` | ouvre aussi le tableau de bord au démarrage |
 
 L'ID du jeu est le nombre dans l'URL : `roblox.com/games/`**`920587237`**`/...`
 

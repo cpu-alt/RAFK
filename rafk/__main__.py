@@ -13,7 +13,8 @@ FORMAT = "%(asctime)s %(levelname)-7s %(message)s"
 def setup_logging() -> None:
     # Windows consoles default to cp1252; don't crash on accents/emoji.
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8", errors="replace")
+        if stream:  # None under pythonw (RAFK.pyw)
+            stream.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format=FORMAT, datefmt="%H:%M:%S")
 
 
@@ -43,6 +44,7 @@ def main() -> int:
     parser.add_argument("--place", type=int, help="ID du jeu à lancer (et à relancer si déconnecté)")
     parser.add_argument("--once", action="store_true", help="envoie une seule action puis quitte")
     parser.add_argument("--list", action="store_true", help="affiche les fenêtres Roblox détectées")
+    parser.add_argument("--open", action="store_true", help="ouvre le tableau de bord au démarrage")
     parser.add_argument("--version", action="version", version=f"rafk {__version__}")
     args = parser.parse_args()
 
@@ -53,6 +55,7 @@ def main() -> int:
     from . import roblox, winapi
     from .app import AntiAfk
     from .config import load_config
+    from .dashboard import Dashboard, already_running, open_app_window
     from .hotkeys import HotkeyListener
 
     setup_logging()
@@ -77,7 +80,25 @@ def main() -> int:
         return 0
 
     hotkey = HotkeyListener(cfg.pause_hotkey, app.toggle_pause) if cfg.pause_hotkey else None
+    dash = tray = None
+    if cfg.dashboard:
+        if already_running(cfg.dashboard_port):
+            logging.info("RAFK tourne déjà : ouverture de son tableau de bord")
+            open_app_window(f"http://127.0.0.1:{cfg.dashboard_port}/")
+            return 0
+        try:
+            dash = Dashboard(app, cfg.dashboard_port)
+        except OSError as exc:
+            logging.warning("Tableau de bord indisponible (port %s : %s)", cfg.dashboard_port, exc)
     try:
+        if dash:
+            from .tray import Tray
+
+            dash.start()
+            tray = Tray(app, dash.open)
+            tray.start()
+            if args.open:
+                dash.open()
         if cfg.prevent_sleep:
             winapi.prevent_sleep(True)
         if hotkey:
@@ -92,6 +113,10 @@ def main() -> int:
         pass
     finally:
         app.stop()
+        if tray:
+            tray.stop()
+        if dash:
+            dash.stop()
         if hotkey:
             hotkey.stop()
         if cfg.prevent_sleep:

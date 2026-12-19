@@ -50,6 +50,11 @@ detect_disconnect = false
 prevent_sleep = true          # empêche le PC de se mettre en veille
 pause_hotkey = "F8"           # F1..F24, "" pour désactiver
 
+# Icône dans la zone de notification (la petite flèche de la barre des tâches)
+# + tableau de bord local sur http://127.0.0.1:<port>/
+dashboard = true
+dashboard_port = 8765
+
 # Notifications Discord (Paramètres du salon > Intégrations > Webhooks)
 discord_webhook = ""
 

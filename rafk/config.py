@@ -42,6 +42,8 @@ class Config:
     launch_wait_seconds: int = 90
     prevent_sleep: bool = True
     pause_hotkey: str = "F8"
+    dashboard: bool = True
+    dashboard_port: int = 8765
     discord_webhook: str = ""
     log_file: str = ""
 
@@ -56,6 +58,8 @@ class Config:
             raise ValueError(f"force_after_seconds must be < {ROBLOX_KICK_SECONDS} (Roblox kick)")
         if self.interval_seconds + self.jitter_seconds > self.force_after_seconds:
             raise ValueError("interval_seconds + jitter_seconds must be <= force_after_seconds")
+        if not 1 <= self.dashboard_port <= 65535:
+            raise ValueError("dashboard_port must be 1..65535")
         if self.pause_hotkey:
             winapi.vk_from_name(self.pause_hotkey)
 

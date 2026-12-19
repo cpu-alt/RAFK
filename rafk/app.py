@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from . import actions, roblox, winapi
 from .logwatch import LogWatcher
-from .config import Config
+from .config import ROBLOX_KICK_SECONDS, Config
 from .notify import Notifier
 from .scheduler import Decision, backoff, decide
 
@@ -22,6 +22,8 @@ OWN_INPUT_GRACE_MS = 1000
 class WindowState:
     last_activity: float
     interval: float
+    pid: int = 0
+    title: str = ""
     hung_since: float | None = None
     hung_reported: bool = False
     postponed_logged: bool = False
@@ -45,6 +47,7 @@ class AntiAfk:
         self.stats = Stats()
         self.paused = threading.Event()
         self.stopping = threading.Event()
+        self._nudge_requested = threading.Event()
         self.windows: dict[int, WindowState] = {}
         # Tick of the last input we believe came from the user, not from us.
         self._user_input_tick = winapi.last_input_tick()
@@ -73,13 +76,49 @@ class AntiAfk:
         )
         self.notifier.send("🟢 RAFK démarré")
         while not self.stopping.wait(TICK_SECONDS):
-            if not self.paused.is_set():
+            if self._nudge_requested.is_set():
+                self._nudge_requested.clear()
+                if not self.nudge_once():
+                    log.warning("Aucune fenêtre Roblox à réveiller")
+            elif not self.paused.is_set():
                 self.tick()
 
     def stop(self) -> None:
         self.stopping.set()
         log.info("Arrêt — %s", self.stats.summary())
         self.notifier.send(f"🔴 RAFK arrêté — {self.stats.summary()}")
+
+    def request_nudge(self) -> None:
+        """Thread-safe: the main loop runs the action on its next tick."""
+        self._nudge_requested.set()
+
+    def snapshot(self) -> dict:
+        """State for the dashboard (read from another thread)."""
+        now = time.monotonic()
+        foreground = winapi.foreground_window()
+        return {
+            "paused": self.paused.is_set(),
+            "stealth": self.cfg.stealth,
+            "uptime": now - self.stats.started,
+            "nudges": self.stats.nudges,
+            "relaunches": self.stats.relaunches,
+            "kick": ROBLOX_KICK_SECONDS,
+            "force_after": self.cfg.force_after_seconds,
+            "place_id": self.cfg.place_id,
+            "windows": [
+                {
+                    "hwnd": hwnd,
+                    "pid": s.pid,
+                    "title": s.title,
+                    "elapsed": now - s.last_activity,
+                    "interval": s.interval,
+                    "postponed": s.postponed_logged,
+                    "hung": s.hung_since is not None,
+                    "focused": hwnd == foreground,
+                }
+                for hwnd, s in list(self.windows.items())
+            ],
+        }
 
     def nudge_once(self) -> int:
         windows = roblox.find_game_windows(self.cfg.process_names)
@@ -132,7 +171,7 @@ class AntiAfk:
                 if winapi.is_layered(w.hwnd):
                     # Left invisible by a RAFK killed mid-action (Roblox itself never is layered).
                     winapi.set_invisible(w.hwnd, False)
-                self.windows[w.hwnd] = WindowState(last_activity=now, interval=self._interval())
+                self.windows[w.hwnd] = WindowState(last_activity=now, interval=self._interval(), pid=w.pid, title=w.title)
                 self._launch_attempts = 0
 
     def _interval(self) -> float:
