@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
-from ctypes import POINTER, byref, c_bool, c_double, c_float, c_int, c_int64, c_long, c_uint16, c_uint32, c_void_p
+from ctypes import POINTER, byref, c_bool, c_double, c_float, c_int, c_int64, c_long, c_uint16, c_uint32, c_uint64, c_void_p
 from pathlib import Path
 
 from .unix import spawn, terminate_process  # noqa: F401 (terminate_process is part of the backend)
@@ -33,6 +33,7 @@ F_KEYS = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113,
 UTF8 = 0x08000100
 CF_INT64 = 4
 LIST_NO_DESKTOP = 16
+ARROW_FLAGS = 0x200000 | 0x800000  # "numeric pad" and "fn", as a real keyboard marks its arrows
 HID_EVENT_TAP = 0
 HID_STATE = 1
 ANY_INPUT = 0xFFFFFFFF
@@ -61,6 +62,7 @@ _declare(cg, "CGWindowListCopyWindowInfo", c_void_p, c_uint32, c_uint32)
 _declare(cg, "CGRectMakeWithDictionaryRepresentation", c_bool, c_void_p, POINTER(CGRect))
 _declare(cg, "CGEventCreateKeyboardEvent", c_void_p, c_void_p, c_uint16, c_bool)
 _declare(cg, "CGEventPost", None, c_uint32, c_void_p)
+_declare(cg, "CGEventSetFlags", None, c_void_p, c_uint64)
 _declare(cg, "CGEventSourceSecondsSinceLastEventType", c_double, c_int, c_uint32)
 _declare(cg, "CGEventSourceKeyState", c_bool, c_int, c_uint16)
 _declare(cg, "AXIsProcessTrustedWithOptions", c_bool, c_void_p)
@@ -271,6 +273,8 @@ def launch(uri: str) -> None:
 
 def _post_key(code: int, down: bool) -> None:
     event = cg.CGEventCreateKeyboardEvent(None, code, down)
+    if code in (KEYS["left"], KEYS["right"]):
+        cg.CGEventSetFlags(event, ARROW_FLAGS)
     cg.CGEventPost(HID_EVENT_TAP, event)
     cf.CFRelease(event)
 
