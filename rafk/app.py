@@ -5,11 +5,12 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from . import actions, roblox, winapi
+from . import actions, roblox
 from .logwatch import LogWatcher
 from .config import ROBLOX_KICK_SECONDS, Config
 from .notify import Notifier
 from .scheduler import Decision, backoff, decide
+from .system import api
 
 log = logging.getLogger(__name__)
 
@@ -17,8 +18,10 @@ TICK_SECONDS = 1.0
 # Line Roblox writes once connected to a game server, also after "Reconnect" in
 # the same window: it ends a detected disconnect.
 JOINED_PATTERN = "Connection accepted from"
-# Windows stamps injected input slightly after SendInput returns.
-OWN_INPUT_GRACE_MS = 1000
+# The OS stamps injected input slightly after we sent it.
+OWN_INPUT_GRACE = 1.0
+# Roblox couldn't be focused: wait before trying again.
+RETRY_SECONDS = 15
 
 
 @dataclass
@@ -52,9 +55,9 @@ class AntiAfk:
         self.stopping = threading.Event()
         self._nudge_requested = threading.Event()
         self.windows: dict[int, WindowState] = {}
-        # Tick of the last input we believe came from the user, not from us.
-        self._user_input_tick = winapi.last_input_tick()
-        self._own_input_until = self._user_input_tick
+        # Time of the last input we believe came from the user, not from us.
+        self._user_input_at = time.monotonic() - api.idle_seconds()
+        self._own_input_until = self._user_input_at
         self.logwatch = LogWatcher([*cfg.disconnect_patterns, JOINED_PATTERN]) if cfg.detect_disconnect else None
         self._killed: set[int] = set()
         self._no_window_since: float | None = None
@@ -111,10 +114,12 @@ class AntiAfk:
     def snapshot(self) -> dict:
         """State for the dashboard (read from another thread)."""
         now = time.monotonic()
-        foreground = winapi.foreground_window()
+        foreground = api.foreground_window()
         return {
             "paused": self.paused.is_set(),
-            "stealth": self.cfg.stealth,
+            "stealth": self.cfg.stealth and api.can_hide(),
+            "can_hide": api.can_hide(),
+            "hotkey": self.cfg.pause_hotkey,
             "uptime": now - self.stats.started,
             "nudges": self.stats.nudges,
             "relaunches": self.stats.relaunches,
@@ -152,7 +157,7 @@ class AntiAfk:
         self._watchdog(found, now)
 
         user_idle = self._user_idle_seconds()
-        foreground = winapi.foreground_window()
+        foreground = api.foreground_window()
         due: list[int] = []
         for hwnd, state in ({} if self.disconnected else self.windows).items():
             decision = decide(
@@ -185,10 +190,11 @@ class AntiAfk:
         for w in found:
             if w.hwnd not in self.windows:
                 log.info("Fenêtre Roblox détectée : %r (pid %s)", w.title, w.pid)
-                if winapi.is_layered(w.hwnd):
+                if api.is_layered(w.hwnd):
                     # Left invisible by a RAFK killed mid-action (Roblox itself never is layered).
-                    winapi.set_invisible(w.hwnd, False)
+                    api.set_invisible(w.hwnd, False)
                 self.windows[w.hwnd] = WindowState(last_activity=now, interval=self._interval(), pid=w.pid, title=w.title)
+                self._killed.discard(w.pid)  # the OS reuses pids
                 self._launch_attempts = 0
                 self.disconnected = False
 
@@ -197,24 +203,26 @@ class AntiAfk:
         return self.cfg.interval_seconds + random.uniform(-j, j)
 
     def _user_idle_seconds(self) -> float:
-        last = winapi.last_input_tick()
+        now = time.monotonic()
+        last = now - api.idle_seconds()
         # Input stamped at or just after the end of our nudge is ours: ignore it.
-        since_own = winapi.tick_diff(last, self._own_input_until)
-        if OWN_INPUT_GRACE_MS < since_own < 2**31:
-            self._user_input_tick = last
-        return winapi.tick_diff(winapi.tick_ms(), self._user_input_tick) / 1000
+        if last > self._own_input_until + OWN_INPUT_GRACE:
+            self._user_input_at = last
+        return now - self._user_input_at
 
     # --- nudging ------------------------------------------------------------
 
     def _nudge(self, hwnds: list[int]) -> None:
-        previous = winapi.foreground_window()
-        if not (self.cfg.restore_focus and previous not in hwnds and winapi.is_window(previous)):
+        previous = api.foreground_window()
+        if not (self.cfg.restore_focus and previous not in hwnds and api.is_window(previous)):
             previous = 0
         now = time.monotonic()
         try:
             for hwnd in hwnds:
                 spec = self._nudge_window(hwnd, previous)
                 if spec is None:
+                    if hwnd in self.windows:
+                        self.windows[hwnd].interval = now - self.windows[hwnd].last_activity + RETRY_SECONDS
                     continue
                 self.stats.nudges += 1
                 log.info("Action « %s » envoyée (fenêtre %s)", spec, hwnd)
@@ -224,29 +232,29 @@ class AntiAfk:
                     state.interval = self._interval()
                     state.postponed_logged = False
         finally:
-            self._own_input_until = winapi.tick_ms()
+            self._own_input_until = time.monotonic()
 
     def _nudge_window(self, hwnd: int, previous: int) -> str | None:
         """Focus Roblox, act, give focus back. In stealth mode Roblox stays
         fully transparent meanwhile: Roblox only reads input while focused."""
-        was_minimized = winapi.is_minimized(hwnd)
+        was_minimized = api.is_minimized(hwnd)
         if self.cfg.stealth:
-            winapi.set_invisible(hwnd, True)
+            api.set_invisible(hwnd, True)
         try:
-            if not winapi.focus_window(hwnd):
+            if not api.focus_window(hwnd):
                 log.warning("Impossible de mettre Roblox au premier plan (%s)", hwnd)
                 return None
             time.sleep(0.15)
             spec = random.choice(self.cfg.actions)
             actions.resolve(spec)()
             if was_minimized and self.cfg.restore_minimized:
-                winapi.minimize_window(hwnd)
+                api.minimize_window(hwnd)
             if previous:
-                winapi.focus_window(previous)
+                api.focus_window(previous)
             return spec
         finally:
             if self.cfg.stealth:
-                winapi.set_invisible(hwnd, False)
+                api.set_invisible(hwnd, False)
 
     # --- watchdog & rejoin --------------------------------------------------
 
@@ -254,7 +262,7 @@ class AntiAfk:
         hung_pids: set[int] = set()
         for w in found:
             state = self.windows[w.hwnd]
-            if winapi.is_hung(w.hwnd):
+            if api.is_hung(w.hwnd):
                 state.hung_since = state.hung_since or now
                 if now - state.hung_since >= self.cfg.hang_timeout_seconds:
                     hung_pids.add(w.pid)

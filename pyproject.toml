@@ -1,7 +1,7 @@
 [project]
 name = "rafk"
-version = "0.3.0"
-description = "Roblox anti-AFK for Windows"
+version = "0.4.0"
+description = "Roblox anti-AFK for Windows, macOS and Linux"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }

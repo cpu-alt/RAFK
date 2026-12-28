@@ -3,7 +3,8 @@ import tomllib
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
-from . import actions, winapi
+from . import actions, hotkeys
+from .system import api
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ class Config:
     actions: list[str] = field(default_factory=lambda: ["jump", "camera"])
     user_idle_seconds: int = 30
     force_after_seconds: int = 1080
-    process_names: list[str] = field(default_factory=lambda: ["RobloxPlayerBeta.exe"])
+    process_names: list[str] = field(default_factory=lambda: list(api.PROCESS_NAMES))
     restore_focus: bool = True
     restore_minimized: bool = True
     stealth: bool = True
@@ -63,7 +64,7 @@ class Config:
         if not 1 <= self.dashboard_port <= 65535:
             raise ValueError("dashboard_port must be 1..65535")
         if self.pause_hotkey:
-            winapi.vk_from_name(self.pause_hotkey)
+            hotkeys.parse(self.pause_hotkey)
 
 
 def _migrate(data: dict) -> dict:

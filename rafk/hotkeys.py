@@ -3,39 +3,33 @@ import logging
 import threading
 from collections.abc import Callable
 
-from . import winapi
+from .system import api
 
 log = logging.getLogger(__name__)
 
-HOTKEY_ID = 1
+
+def parse(name: str) -> int:
+    """'F1'..'F24' -> 1..24."""
+    upper = name.strip().upper()
+    if upper.startswith("F") and upper[1:].isdigit() and 1 <= int(upper[1:]) <= 24:
+        return int(upper[1:])
+    raise ValueError(f"Unsupported hotkey {name!r} (use F1..F24)")
 
 
 class HotkeyListener:
     def __init__(self, key_name: str, on_press: Callable[[], None]):
         self.key_name = key_name
         self.on_press = on_press
-        self._thread_id = 0
-        self._ready = threading.Event()
-        self._thread = threading.Thread(target=self._run, daemon=True)
+        self.ready = threading.Event()  # set once the hotkey works
 
     def start(self) -> None:
-        self._thread.start()
-        self._ready.wait(2)
-
-    def stop(self) -> None:
-        if self._thread_id:
-            winapi.post_quit(self._thread_id)
+        # Never stopped: the OS frees the hotkey when RAFK exits.
+        threading.Thread(target=self._run, daemon=True).start()
+        self.ready.wait(2)
 
     def _run(self) -> None:
-        # RegisterHotKey binds to the calling thread's message queue.
-        self._thread_id = winapi.current_thread_id()
-        ok = winapi.register_hotkey(HOTKEY_ID, winapi.vk_from_name(self.key_name))
-        self._ready.set()
-        if not ok:
-            log.warning("Raccourci %s indisponible (déjà utilisé ?)", self.key_name)
-            return
-        try:
-            while winapi.wait_hotkey() == HOTKEY_ID:
-                self.on_press()
-        finally:
-            winapi.unregister_hotkey(HOTKEY_ID)
+        if not api.hotkey_loop(parse(self.key_name), self.on_press, self.ready):
+            log.warning(
+                "Raccourci %s indisponible ici : associe plutôt la commande « rafk --pause » à un raccourci du système",
+                self.key_name,
+            )

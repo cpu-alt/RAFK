@@ -2,15 +2,17 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
   pull_request:
 
 jobs:
   test:
-    runs-on: windows-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        python-version: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,7 +20,56 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Unit tests
         run: python -m unittest discover -s tests -v
-      - name: CLI smoke test
+      - name: Installed command
         run: |
-          python -m rafk --version
-          python -m rafk --help
+          pip install .
+          rafk --version
+          rafk --help
+
+  # Real windows, real keys: tests/live.py
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python tests/live.py
+
+  live-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - desktop: x11
+            packages: xvfb openbox picom
+            run: xvfb-run -a sh -c 'openbox & picom --backend xrender & sleep 2; python3 tests/live.py'
+          - desktop: sway
+            packages: sway foot xwayland
+            run: sh tests/live-sway.sh
+          - desktop: gnome
+            packages: mutter gnome-shell xwayland libglib2.0-bin foot
+            run: >-
+              XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
+              mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
+          - desktop: kde
+            packages: kwin-wayland kwin-wayland-backend-virtual xwayland
+            run: sh tests/live-kde.sh
+    name: live (${{ matrix.desktop }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the desktop
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends python3-tk libxtst6 libxss1 ${{ matrix.packages }}
+      - name: Live check
+        run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          ${{ matrix.run }}

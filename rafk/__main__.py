@@ -1,6 +1,6 @@
 import argparse
 import logging
-import os
+import signal
 import sys
 import threading
 from logging.handlers import RotatingFileHandler
@@ -27,9 +27,18 @@ def setup_logging() -> None:
 
 def default_log_file() -> Path:
     """Where RAFK logs when it has no console (RAFK.pyw) and no log_file is set."""
-    folder = Path(os.environ.get("LOCALAPPDATA", "."), "RAFK")
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / "rafk.log"
+    from .system import api
+
+    api.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    return api.DATA_DIR / "rafk.log"
+
+
+def default_config() -> Path:
+    """config.toml here, else in RAFK's own folder (when installed with uv or pipx)."""
+    from .system import api
+
+    here = Path("config.toml")
+    return here if here.exists() else api.DATA_DIR / here
 
 
 def add_file_logging(log_file: str) -> None:
@@ -40,6 +49,7 @@ def add_file_logging(log_file: str) -> None:
 
 def list_windows(cfg) -> int:
     from . import roblox
+    from .system import api
 
     windows = roblox.find_game_windows(cfg.process_names)
     ghosts = roblox.windowless_pids(cfg.process_names)
@@ -49,34 +59,35 @@ def list_windows(cfg) -> int:
         print(f"✘ pid {pid} : Roblox tourne SANS fenêtre de jeu (lancement bloqué ?)")
     if not windows and not ghosts:
         print("Roblox n'est pas lancé.")
+    for problem in api.problems():
+        print(f"✘ {problem}")
     return 0 if windows else 1
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="rafk", description="Anti-AFK Roblox pour Windows")
-    parser.add_argument("-c", "--config", type=Path, default=Path("config.toml"))
+    parser = argparse.ArgumentParser(prog="rafk", description="Anti-AFK Roblox pour Windows, macOS et Linux")
+    parser.add_argument("-c", "--config", type=Path, help="fichier de config (défaut : config.toml)")
     parser.add_argument("--place", type=int, help="ID du jeu à lancer (et à relancer si déconnecté)")
     parser.add_argument("--once", action="store_true", help="envoie une seule action puis quitte")
     parser.add_argument("--list", action="store_true", help="affiche les fenêtres Roblox détectées")
     parser.add_argument("--open", action="store_true", help="ouvre le tableau de bord au démarrage")
+    parser.add_argument("--pause", action="store_true", help="met en pause / reprend le RAFK qui tourne déjà")
     parser.add_argument("--version", action="version", version=f"rafk {__version__}")
     args = parser.parse_args()
 
-    if sys.platform != "win32":
-        print("RAFK ne fonctionne que sous Windows", file=sys.stderr)
-        return 1
-
-    from . import roblox, winapi
+    from . import roblox
     from .app import AntiAfk
     from .config import load_config
-    from .dashboard import Dashboard, already_running, open_app_window
+    from .dashboard import Dashboard, already_running, open_app_window, send_action
     from .hotkeys import HotkeyListener
+    from .system import api
 
     setup_logging()
+    config = args.config or default_config()
     try:
-        cfg = load_config(args.config)
+        cfg = load_config(config)
     except (ValueError, OSError) as exc:
-        print(f"Config invalide ({args.config}) : {exc}", file=sys.stderr)
+        print(f"Config invalide ({config}) : {exc}", file=sys.stderr)
         return 2
     log_file = cfg.log_file or ("" if sys.stderr else str(default_log_file()))
     if log_file:
@@ -86,6 +97,11 @@ def main() -> int:
 
     if args.list:
         return list_windows(cfg)
+    if args.pause:
+        if not send_action(cfg.dashboard_port, "pause"):
+            print("RAFK ne tourne pas (ou son tableau de bord est désactivé).", file=sys.stderr)
+            return 1
+        return 0
 
     app = AntiAfk(cfg)
     if args.once:
@@ -107,17 +123,24 @@ def main() -> int:
             logging.warning("Tableau de bord indisponible (port %s : %s)", cfg.dashboard_port, exc)
             if not sys.stdout:  # pythonw: no console either, RAFK would be impossible to stop
                 return 3
+    # Closing the terminal or logging out: leave through the same clean exit as Ctrl+C.
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda *_: app.stopping.set())
+    for problem in api.problems(prompt=True):
+        logging.warning(problem)
     try:
         if dash:
-            from .tray import Tray
-
             dash.start()
-            tray = Tray(app, dash.open)
-            tray.start()
+            if sys.platform == "win32":  # elsewhere the dashboard has its own Quit button
+                from .tray import Tray
+
+                tray = Tray(app, dash.open)
+                tray.start()
             if args.open:
                 dash.open()
         if cfg.prevent_sleep:
-            winapi.prevent_sleep(True)
+            api.prevent_sleep(True)
         if hotkey:
             hotkey.start()
         if cfg.place_id and not roblox.find_game_windows(cfg.process_names):
@@ -134,10 +157,8 @@ def main() -> int:
             tray.stop()
         if dash:
             dash.stop()
-        if hotkey:
-            hotkey.stop()
         if cfg.prevent_sleep:
-            winapi.prevent_sleep(False)
+            api.prevent_sleep(False)
     return 0
 
 

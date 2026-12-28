@@ -59,6 +59,30 @@ class LogWatcherTests(unittest.TestCase):
         self.write("b.log", "Lost connection with reason: new session\n")
         self.assertIn("new session", watcher.poll())
 
+    def test_ignores_studio_and_crash_handler_logs(self):
+        self.write("0.1_Player_A_last.log", "boot\n")
+        watcher = LogWatcher(PATTERNS, self.dir)
+        self.write("0.1_Player_A_last.log", "Lost connection with reason: 277\n")
+        time.sleep(0.05)
+        self.write("0.1_Studio_B_last.log", "Lost connection with reason: studio\n")
+        self.write("0.1_Player_A_CrashHandler_last.log", "x\n")
+        self.assertIn("277", watcher.poll())
+
+    def test_going_back_to_an_older_log_does_not_reread_it(self):
+        self.write("a.log", "Lost connection with reason: old\n")
+        self.write("b.log", "x\n")
+        watcher = LogWatcher(PATTERNS, self.dir)
+        for name in ("b.log", "a.log", "b.log", "a.log"):
+            time.sleep(0.05)
+            self.write(name, "noise\n")
+            self.assertIsNone(watcher.poll())
+
+    def test_same_file_started_over(self):  # Sober's latest.log
+        self.write("latest.log", "a long first session\n" * 20)
+        watcher = LogWatcher(PATTERNS, self.dir)
+        self.write("latest.log", "Lost connection with reason: 278\n", mode="w")
+        self.assertIn("278", watcher.poll())
+
     def test_missing_dir_is_harmless(self):
         self.assertIsNone(LogWatcher(PATTERNS, self.dir / "nope").poll())
 

@@ -1,12 +1,13 @@
 import unittest
 
 from rafk.config import from_dict
+from rafk.system import api
 
 
 class ConfigTests(unittest.TestCase):
     def test_defaults_are_valid(self):
         cfg = from_dict({})
-        self.assertEqual(cfg.process_names, ["RobloxPlayerBeta.exe"])
+        self.assertEqual(cfg.process_names, api.PROCESS_NAMES)
 
     def test_migrates_v01_keys(self):
         with self.assertLogs("rafk.config", "WARNING"):

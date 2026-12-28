@@ -2,19 +2,19 @@
 import time
 from collections.abc import Callable
 
-from . import winapi
+from .system import api
 
 Action = Callable[[], None]
 
 
 def _press(key: str, hold: float = 0.1) -> Action:
-    return lambda: winapi.press_key(key, hold)
+    return lambda: api.press_key(key, hold)
 
 
 def _sequence(*steps: tuple[str, float]) -> Action:
     def run() -> None:
         for key, hold in steps:
-            winapi.press_key(key, hold)
+            api.press_key(key, hold)
             time.sleep(0.15)
 
     return run
@@ -33,8 +33,8 @@ def resolve(spec: str) -> Action:
     """`spec` is a named action ("jump") or a raw key ("key:space")."""
     if spec.startswith("key:"):
         key = spec[4:]
-        if key not in winapi.SCANCODES:
-            raise ValueError(f"Unknown key {key!r} (known: {', '.join(winapi.SCANCODES)})")
+        if key not in api.KEYS:
+            raise ValueError(f"Unknown key {key!r} (known: {', '.join(api.KEYS)})")
         return _press(key)
     if spec not in ACTIONS:
         raise ValueError(f"Unknown action {spec!r} (known: {', '.join(ACTIONS)}, key:<name>)")

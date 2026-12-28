@@ -1,10 +1,21 @@
-"""Thin ctypes wrappers around the Win32 calls RAFK needs (no external deps)."""
+"""Windows backend: thin ctypes wrappers around the Win32 calls RAFK needs (no external deps)."""
 import ctypes
+import os
+import threading
 import time
+from collections.abc import Callable
 from ctypes import wintypes
+from pathlib import Path
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+PROCESS_NAMES = ["RobloxPlayerBeta.exe"]
+HELPER_PROCESSES = False
+GAME_WINDOW_CLASS = "WINDOWSCLIENT"
+_LOCAL = Path(os.environ.get("LOCALAPPDATA", "."))
+DATA_DIR = _LOCAL / "RAFK"
+LOG_DIR = _LOCAL / "Roblox" / "logs"
 
 PROCESS_TERMINATE = 0x0001
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
@@ -31,7 +42,6 @@ SW_MINIMIZE = 6
 SW_RESTORE = 9
 
 MOD_NOREPEAT = 0x4000
-WM_QUIT = 0x0012
 WM_HOTKEY = 0x0312
 
 ES_CONTINUOUS = 0x80000000
@@ -39,7 +49,7 @@ ES_SYSTEM_REQUIRED = 0x00000001
 
 # Scan codes (set 1) — Roblox reads scan codes, not virtual keys.
 # Value is (scan code, extended flag).
-SCANCODES: dict[str, tuple[int, bool]] = {
+KEYS: dict[str, tuple[int, bool]] = {
     "space": (0x39, False),
     "w": (0x11, False),
     "a": (0x1E, False),
@@ -106,6 +116,7 @@ WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
 user32.GetForegroundWindow.restype = wintypes.HWND
 kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+kernel32.GetTickCount.restype = wintypes.DWORD
 kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.OpenProcess.restype = wintypes.HANDLE
 
@@ -140,6 +151,21 @@ def window_class(hwnd: int) -> str:
     buf = ctypes.create_unicode_buffer(256)
     user32.GetClassNameW(hwnd, buf, len(buf))
     return buf.value
+
+
+def game_windows(pids: set[int], _names: list[str]) -> list[tuple[int, int, str]]:
+    """(window, pid, title) of visible game windows (tray/IME windows excluded)."""
+    windows = []
+    for hwnd in enum_windows() if pids else []:
+        if not is_visible(hwnd):
+            continue
+        pid = window_pid(hwnd)
+        if pid not in pids:
+            continue
+        title = window_title(hwnd)
+        if window_class(hwnd) == GAME_WINDOW_CLASS or "roblox" in title.lower():
+            windows.append((hwnd, pid, title))
+    return windows
 
 
 def is_visible(hwnd: int) -> bool:
@@ -201,6 +227,10 @@ def dock_bottom_right(hwnd: int, width: int, height: int, margin: int = 12) -> N
     user32.SetWindowPos(hwnd, None, area.right - w - m, area.bottom - h - m, w, h, SWP_NOZORDER)
 
 
+def can_hide() -> bool:
+    return True
+
+
 def is_layered(hwnd: int) -> bool:
     return bool(user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED)
 
@@ -246,6 +276,11 @@ def terminate_process(pid: int) -> bool:
         kernel32.CloseHandle(handle)
 
 
+def launch(uri: str) -> None:
+    """Open a roblox:// link through its registered protocol handler."""
+    os.startfile(uri)
+
+
 # --- Input -------------------------------------------------------------------
 
 
@@ -260,7 +295,7 @@ def _send_scan(scan: int, extended: bool, up: bool) -> None:
 
 
 def press_key(name: str, hold: float = 0.1) -> None:
-    scan, extended = SCANCODES[name.lower()]
+    scan, extended = KEYS[name.lower()]
     _send_scan(scan, extended, up=False)
     try:
         time.sleep(hold)
@@ -268,20 +303,11 @@ def press_key(name: str, hold: float = 0.1) -> None:
         _send_scan(scan, extended, up=True)
 
 
-def tick_ms() -> int:
-    return kernel32.GetTickCount() & 0xFFFFFFFF
-
-
-def last_input_tick() -> int:
-    """Tick (ms, 32-bit) of the last keyboard/mouse input, ours included."""
+def idle_seconds() -> float:
+    """Time since the last keyboard/mouse input, ours included."""
     info = LASTINPUTINFO(cbSize=ctypes.sizeof(LASTINPUTINFO))
     user32.GetLastInputInfo(ctypes.byref(info))
-    return info.dwTime & 0xFFFFFFFF
-
-
-def tick_diff(later: int, earlier: int) -> int:
-    """Milliseconds from `earlier` to `later`, wrap-around safe."""
-    return (later - earlier) & 0xFFFFFFFF
+    return ((kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000  # 32-bit ticks wrap around
 
 
 # --- Power -------------------------------------------------------------------
@@ -295,34 +321,21 @@ def prevent_sleep(enabled: bool) -> None:
 # --- Hotkeys -----------------------------------------------------------------
 
 
-def vk_from_name(name: str) -> int:
-    """Map 'F1'..'F24' to a virtual-key code."""
-    upper = name.strip().upper()
-    if upper.startswith("F") and upper[1:].isdigit() and 1 <= int(upper[1:]) <= 24:
-        return 0x70 + int(upper[1:]) - 1
-    raise ValueError(f"Unsupported hotkey {name!r} (use F1..F24)")
-
-
-def current_thread_id() -> int:
-    return kernel32.GetCurrentThreadId()
-
-
-def register_hotkey(hotkey_id: int, vk: int) -> bool:
-    return bool(user32.RegisterHotKey(None, hotkey_id, MOD_NOREPEAT, vk))
-
-
-def unregister_hotkey(hotkey_id: int) -> None:
-    user32.UnregisterHotKey(None, hotkey_id)
-
-
-def wait_hotkey() -> int | None:
-    """Block until a WM_HOTKEY arrives on this thread; None on WM_QUIT."""
+def hotkey_loop(number: int, on_press: Callable[[], None], ready: threading.Event) -> bool:
+    """Blocks, calling on_press at each press of F<number>; False if another app owns it."""
+    # Bound to this thread's message queue; Windows frees it when the thread ends.
+    if not user32.RegisterHotKey(None, 1, MOD_NOREPEAT, 0x70 + number - 1):
+        return False
+    ready.set()
     msg = wintypes.MSG()
     while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
         if msg.message == WM_HOTKEY:
-            return msg.wParam
-    return None
+            on_press()
+    return True
 
 
-def post_quit(thread_id: int) -> None:
-    user32.PostThreadMessageW(thread_id, WM_QUIT, 0, 0)
+# --- Diagnostics -------------------------------------------------------------
+
+
+def problems(prompt: bool = False) -> list[str]:
+    return []

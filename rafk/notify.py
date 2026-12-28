@@ -1,6 +1,8 @@
 """Optional Discord webhook notifications, sent in the background."""
 import json
 import logging
+import ssl
+import sys
 import threading
 import urllib.request
 
@@ -24,6 +26,8 @@ class Notifier:
             headers={"Content-Type": "application/json", "User-Agent": "RAFK"},
         )
         try:
-            urllib.request.urlopen(req, timeout=10).close()
+            # python.org's Python ships without certificates on a Mac: use the system's.
+            context = ssl.create_default_context(cafile="/etc/ssl/cert.pem") if sys.platform == "darwin" else None
+            urllib.request.urlopen(req, timeout=10, context=context).close()
         except OSError as exc:
             log.warning("Notification Discord échouée : %s", exc)

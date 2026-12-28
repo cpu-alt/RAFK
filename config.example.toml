@@ -25,9 +25,11 @@ restore_focus = true          # rend le focus à ta fenêtre après l'action
 restore_minimized = true      # re-minimise Roblox s'il l'était
 # Roblox n'accepte les touches que s'il a le focus : RAFK le prend ~0,3 s, mais
 # rend la fenêtre transparente pendant ce temps, tu ne la vois jamais passer.
+# (Windows, et Linux sous X11 ; sans effet ailleurs)
 stealth = true
 
-process_names = ["RobloxPlayerBeta.exe"]
+# Détecté tout seul (RobloxPlayerBeta.exe, RobloxPlayer sur Mac, sober sur Linux) :
+# process_names = ["RobloxPlayerBeta.exe"]
 
 # --- Lancement & reconnexion -------------------------------------------------
 
@@ -48,10 +50,9 @@ detect_disconnect = true
 # --- Confort -----------------------------------------------------------------
 
 prevent_sleep = true          # empêche le PC de se mettre en veille
-pause_hotkey = "F8"           # F1..F24, "" pour désactiver
+pause_hotkey = "F8"           # F1..F24, "" pour désactiver (Wayland : voir le README)
 
-# Icône dans la zone de notification (la petite flèche de la barre des tâches)
-# + tableau de bord local sur http://127.0.0.1:<port>/
+# Icône dans la zone de notification (Windows) + tableau de bord local sur http://127.0.0.1:<port>/
 dashboard = true
 dashboard_port = 8765
 

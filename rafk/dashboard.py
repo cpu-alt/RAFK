@@ -3,7 +3,9 @@ import collections
 import json
 import logging
 import os
+import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -11,7 +13,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, winapi
+from . import __version__
+from .system import api
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +60,7 @@ class Dashboard:
         open_app_window(self.url)
 
     def state(self) -> dict:
-        return {"version": __version__, **self.app.snapshot(), "log": list(self.logs.lines)}
+        return {"version": __version__, "platform": sys.platform, **self.app.snapshot(), "log": list(self.logs.lines)}
 
     def act(self, action: str) -> bool:
         if action == "pause":
@@ -125,14 +128,24 @@ def already_running(port: int) -> bool:
         return False
 
 
+def send_action(port: int, action: str) -> bool:
+    """Ask the RAFK already running on this port to do something."""
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{action}", method="POST", headers={CSRF_HEADER: "1"})
+    try:
+        with urllib.request.urlopen(req, timeout=5):
+            return True
+    except OSError:
+        return False
+
+
 # Outer size of the dashboard window, in logical pixels: just fits the compact page.
 WINDOW_SIZE = (316, 232)
 
 
 def _dashboard_window() -> int:
-    for hwnd in winapi.enum_windows():
+    for hwnd in api.enum_windows():
         # App-mode windows are titled with the bare page <title>, tabs get " - Microsoft Edge".
-        if winapi.window_title(hwnd) == "RAFK" and winapi.window_class(hwnd).startswith("Chrome_WidgetWin"):
+        if api.window_title(hwnd) == "RAFK" and api.window_class(hwnd).startswith("Chrome_WidgetWin"):
             return hwnd
     return 0
 
@@ -143,18 +156,45 @@ def _dock_when_open(timeout: float = 10) -> None:
     while time.monotonic() < deadline:
         hwnd = _dashboard_window()
         if hwnd:
-            winapi.dock_bottom_right(hwnd, *WINDOW_SIZE)
-            winapi.focus_window(hwnd)  # Edge opens it behind other windows when RAFK isn't foreground
+            api.dock_bottom_right(hwnd, *WINDOW_SIZE)
+            api.focus_window(hwnd)  # Edge opens it behind other windows when RAFK isn't foreground
             return
         time.sleep(0.1)
 
 
+# Browsers with an app mode, which shows the page as a small window of its own.
+MAC_BROWSERS = ("Google Chrome", "Microsoft Edge", "Brave Browser", "Chromium")
+LINUX_BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser", "brave")
+
+
+def _app_mode_command(url: str) -> list[str]:
+    args = [f"--app={url}", "--window-size={},{}".format(*WINDOW_SIZE)]
+    if sys.platform == "darwin":
+        for name in MAC_BROWSERS:
+            if Path("/Applications", f"{name}.app").exists():
+                return ["open", "-na", name, "--args", *args]
+        return []
+    browser = next(filter(None, map(shutil.which, LINUX_BROWSERS)), None)
+    return [browser, *args] if browser else []
+
+
 def open_app_window(url: str) -> None:
-    """Edge in app mode looks like a small native panel above the clock; any browser
-    otherwise. An already open dashboard window is brought back instead of opening another."""
+    """A small panel of its own if a browser with an app mode is installed, else a tab."""
+    if sys.platform == "win32":
+        return _open_edge(url)
+    command = _app_mode_command(url)
+    if command:
+        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        webbrowser.open(url)
+
+
+def _open_edge(url: str) -> None:
+    """Edge in app mode, docked above the clock. An already open dashboard window is
+    brought back instead of opening another."""
     hwnd = _dashboard_window()
     if hwnd:
-        winapi.focus_window(hwnd)
+        api.focus_window(hwnd)
         return
     for base in (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles")):
         edge = Path(base or "", "Microsoft", "Edge", "Application", "msedge.exe")

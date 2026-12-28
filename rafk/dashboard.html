@@ -19,14 +19,14 @@
     --red: #f0616d;
     --spring: cubic-bezier(.34, 1.56, .64, 1);
     --out: cubic-bezier(.22, 1, .36, 1);
-    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
     font-size: 13px;
     line-height: 1.4;
     color: var(--text);
     background: var(--bg);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 14px 16px 16px; user-select: none; overflow: hidden; }
+  body { max-width: 360px; margin: 0 auto; padding: 14px 16px 16px; user-select: none; overflow: hidden; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
@@ -43,7 +43,7 @@
   .next { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 0 8px; }
   .next span { color: var(--muted); }
   .next b {
-    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
     font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
   }
   .next b.word { font-size: 17px; }
@@ -80,6 +80,9 @@
   .count { color: var(--muted); font-variant-numeric: tabular-nums; }
   .bump { display: inline-block; animation: bump .45s var(--spring); }
   @keyframes bump { 40% { transform: scale(1.25); color: var(--text); } }
+  .quit { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .quit:hover { color: var(--red); }
+  [hidden] { display: none !important; }
   .switch {
     position: relative; width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0;
     background: var(--line); cursor: pointer; transition: background .25s;
@@ -126,7 +129,8 @@
 </div>
 
 <footer>
-  <label><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Stealth mode</label>
+  <label id="stealth-row"><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Stealth mode</label>
+  <button class="quit" id="quit" type="button" hidden>Quit RAFK</button>
 </footer>
 
 <div class="offline" role="alert"><strong>RAFK is not running</strong><span>Start RAFK.pyw again</span></div>
@@ -199,10 +203,12 @@ function render(s) {
   const pauseLabel = s.paused ? "Resume" : "Pause";
   if (pause.getAttribute("aria-label") !== pauseLabel) {
     pause.setAttribute("aria-label", pauseLabel);
-    pause.title = `${pauseLabel} (F8)`;
+    pause.title = s.hotkey ? `${pauseLabel} (${s.hotkey})` : pauseLabel;
     $("pause-ico").innerHTML = s.paused ? PLAY : PAUSE;
   }
   $("stealth").setAttribute("aria-checked", String(s.stealth));
+  $("stealth-row").hidden = !s.can_hide;
+  $("quit").hidden = s.platform === "win32";  // the tray icon has it there
   if (nudgeWait && (s.nudges > nudgeWait.count || Date.now() > nudgeWait.until)) finishNudge(s.nudges > nudgeWait.count);
 }
 
@@ -242,6 +248,7 @@ $("nudge").addEventListener("click", () => {
 });
 $("pause").addEventListener("click", () => act("pause"));
 $("stealth").addEventListener("click", () => act("stealth"));
+$("quit").addEventListener("click", () => act("quit"));
 
 poll();
 </script>

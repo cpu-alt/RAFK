@@ -1,14 +1,11 @@
 """Finding, launching and killing the Roblox client."""
 import logging
-import os
 import time
 from dataclasses import dataclass
 
-from . import winapi
+from .system import api
 
 log = logging.getLogger(__name__)
-
-GAME_WINDOW_CLASS = "WINDOWSCLIENT"
 
 
 @dataclass(frozen=True)
@@ -18,36 +15,22 @@ class GameWindow:
     title: str
 
 
-def _matches(name: str, process_names: list[str]) -> bool:
-    return name.lower() in {p.lower() for p in process_names}
-
-
 def roblox_pids(process_names: list[str]) -> set[int]:
-    return {pid for pid, exe in winapi.list_processes() if _matches(exe, process_names)}
+    names = {n.lower() for n in process_names}
+    return {pid for pid, name in api.list_processes() if name.lower() in names}
 
 
 def find_game_windows(process_names: list[str]) -> list[GameWindow]:
-    """Visible game windows of the Roblox client (tray/IME windows excluded)."""
-    pids = roblox_pids(process_names)
-    if not pids:
-        return []
-    windows = []
-    for hwnd in winapi.enum_windows():
-        if not winapi.is_visible(hwnd):
-            continue
-        pid = winapi.window_pid(hwnd)
-        if pid not in pids:
-            continue
-        title = winapi.window_title(hwnd)
-        if winapi.window_class(hwnd) == GAME_WINDOW_CLASS or "roblox" in title.lower():
-            windows.append(GameWindow(hwnd, pid, title))
-    return windows
+    """Game windows of the Roblox client."""
+    return [GameWindow(*w) for w in api.game_windows(roblox_pids(process_names), process_names)]
 
 
 def windowless_pids(process_names: list[str]) -> set[int]:
     """Roblox processes running without a game window (stuck launch, ghost)."""
-    with_window = {w.pid for w in find_game_windows(process_names)}
-    return roblox_pids(process_names) - with_window
+    windows = find_game_windows(process_names)
+    if windows and api.HELPER_PROCESSES:
+        return set()
+    return roblox_pids(process_names) - {w.pid for w in windows}
 
 
 def launch_uri(place_id: int) -> str:
@@ -55,14 +38,14 @@ def launch_uri(place_id: int) -> str:
 
 
 def launch_place(place_id: int) -> None:
-    """Open a Roblox place through the registered roblox:// protocol handler."""
+    """Open a Roblox place through its roblox:// link."""
     log.info("Lancement du jeu %s", place_id)
-    os.startfile(launch_uri(place_id))
+    api.launch(launch_uri(place_id))
 
 
 def kill(pids: set[int]) -> None:
     for pid in pids:
-        if winapi.terminate_process(pid):
+        if api.terminate_process(pid):
             log.info("Processus Roblox %s arrêté", pid)
         else:
             log.warning("Impossible d'arrêter le processus %s", pid)
