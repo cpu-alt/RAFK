@@ -132,7 +132,7 @@ def main() -> int:
         app.nudge_once()
         check("the game gets the key", wait(lambda: keys("roblox") == ["space"], LATE))
         check("the user's window doesn't", keys("user") == [])
-        check("focus goes back to the user", wait(lambda: api.foreground_window() == user, LATE))
+        check("focus goes back to the user", wait(lambda: api.foreground_window() == user, 3))
         check("the game is visible again", not api.is_layered(window))
 
         api.focus_window(window)
@@ -152,7 +152,7 @@ def main() -> int:
             before = len(keys("roblox"))
             app.nudge_once()
             check("a minimized game gets the key", wait(lambda: len(keys("roblox")) > before, LATE))
-            check("and is minimized again", wait(lambda: api.is_minimized(window), LATE))
+            check("and is minimized again", wait(lambda: api.is_minimized(window), 3))
         else:
             print("skip  this desktop has no minimized windows")
 

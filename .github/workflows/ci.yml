@@ -14,8 +14,8 @@ jobs:
         python-version: ["3.11", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Unit tests
@@ -38,8 +38,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - run: python tests/live.py
@@ -56,7 +56,7 @@ jobs:
             packages: sway foot xwayland
             run: sh tests/live-sway.sh
           - desktop: gnome
-            packages: mutter gnome-shell xwayland libglib2.0-bin foot
+            packages: mutter xwayland libglib2.0-bin foot
             run: >-
               XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
               mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
@@ -67,20 +67,21 @@ jobs:
             packages: kwin-wayland xwayland foot
             run: LIVE_USER_TERMINAL=foot sh tests/live-kde.sh
           - desktop: gnome, native windows
-            packages: mutter gnome-shell xwayland libglib2.0-bin foot
+            packages: mutter xwayland libglib2.0-bin foot
             run: >-
               LIVE_USER_TERMINAL=foot XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
               mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
     name: live (${{ matrix.desktop }})
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install the desktop
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends python3-tk libxtst6 libxss1 ${{ matrix.packages }}
       - name: Live check
+        timeout-minutes: 5
         run: |
           export XDG_RUNTIME_DIR=$(mktemp -d)
           ${{ matrix.run }}
