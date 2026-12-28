@@ -117,6 +117,10 @@ def main() -> int:
         check(f"sees the user's window in front ({user}, game {window})", user not in (0, window))
         check("no problem reported", not api.problems())
 
+        if sys.platform == "darwin":
+            kind = subprocess.run(["lsappinfo", "info", "-only", "ApplicationType", str(os.getpid())], capture_output=True, text=True).stdout
+            check(f"no icon in the Dock ({kind.strip()})", "Foreground" not in kind)
+
         cfg = from_dict({"process_names": names, "actions": ["jump"], "interval_seconds": 4, "jitter_seconds": 0,
                          "user_idle_seconds": 2, "detect_disconnect": False, "pause_hotkey": "F8"})
         app = AntiAfk(cfg)

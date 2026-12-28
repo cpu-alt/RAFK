@@ -74,6 +74,7 @@ _declare(cg, "GetFrontProcess", c_int, c_void_p)
 _declare(cg, "SetFrontProcess", c_int, c_void_p)
 _declare(cg, "GetProcessPID", c_int, c_void_p, POINTER(c_int))
 _declare(cg, "GetProcessForPID", c_int, c_int, c_void_p)
+_declare(cg, "TransformProcessType", c_int, c_void_p, c_uint32)
 _declare(libproc, "proc_listallpids", c_int, c_void_p, c_int)
 _declare(libproc, "proc_name", c_int, c_int, c_void_p, c_uint32)
 
@@ -92,6 +93,9 @@ def _str(text: str) -> int:
 
 
 ProcessSerial = c_uint32 * 2
+CURRENT_PROCESS, BACKGROUND_APP = ProcessSerial(0, 2), 4
+# The calls below make macOS see RAFK as an app: without this, its icon bounces in the Dock.
+cg.TransformProcessType(CURRENT_PROCESS, BACKGROUND_APP)
 
 
 def _windows() -> Iterator[tuple[int, CGRect]]:
