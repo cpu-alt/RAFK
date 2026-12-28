@@ -96,7 +96,8 @@ def main() -> int:
             names = ["sober"]
             find = lambda: api.game_windows(names)  # noqa: E731
         else:
-            names = [next(iter({n for p, n in api.list_processes() if p == roblox.pid}), "?")]
+            time.sleep(3)  # on a Mac, Python restarts itself under another name first
+            names = [api.process_name(roblox.pid)]
             find = lambda: [w for w in api.game_windows(names) if w[1] == roblox.pid]  # noqa: E731
         print("process name:", names, "| problems:", api.problems())
         game = wait(find)
