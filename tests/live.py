@@ -107,7 +107,10 @@ def main() -> int:
         window = game[0][0]
         check("knows its pid", game[0][1] in {p.pid for p in processes})
 
-        open_window("user", "user", 520)
+        user_window = open_window("user", "user", 520)
+        if sys.platform == "darwin":  # programs started from a script don't come to the front there
+            time.sleep(3)
+            api.focus_window(user_window.pid)
         user = wait(lambda: api.foreground_window() not in (0, window) and api.foreground_window())
         time.sleep(2)
         user = api.foreground_window()

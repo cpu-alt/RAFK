@@ -32,7 +32,7 @@ F_KEYS = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113,
 
 UTF8 = 0x08000100
 CF_INT64 = 4
-LIST_ALL, LIST_ON_SCREEN, LIST_NO_DESKTOP = 0, 1, 16
+LIST_NO_DESKTOP = 16
 HID_EVENT_TAP = 0
 HID_STATE = 1
 ANY_INPUT = 0xFFFFFFFF
@@ -68,6 +68,12 @@ _declare(cg, "AXUIElementCreateApplication", c_void_p, c_int)
 _declare(cg, "AXUIElementSetMessagingTimeout", c_int, c_void_p, c_float)
 _declare(cg, "AXUIElementCopyAttributeValue", c_int, c_void_p, c_void_p, POINTER(c_void_p))
 _declare(cg, "AXUIElementSetAttributeValue", c_int, c_void_p, c_void_p, c_void_p)
+# Deprecated for years but the only calls that tell and change the active app at once, from
+# any program: the Accessibility way delivers the next keys late (measured, macOS 15).
+_declare(cg, "GetFrontProcess", c_int, c_void_p)
+_declare(cg, "SetFrontProcess", c_int, c_void_p)
+_declare(cg, "GetProcessPID", c_int, c_void_p, POINTER(c_int))
+_declare(cg, "GetProcessForPID", c_int, c_int, c_void_p)
 _declare(libproc, "proc_listallpids", c_int, c_void_p, c_int)
 _declare(libproc, "proc_name", c_int, c_int, c_void_p, c_uint32)
 
@@ -85,9 +91,12 @@ def _str(text: str) -> int:
 # --- Windows -----------------------------------------------------------------
 
 
-def _windows(options: int) -> Iterator[tuple[int, CGRect]]:
-    """(owner pid, bounds) of normal app windows, front to back."""
-    info = cg.CGWindowListCopyWindowInfo(options | LIST_NO_DESKTOP, 0)
+ProcessSerial = c_uint32 * 2
+
+
+def _windows() -> Iterator[tuple[int, CGRect]]:
+    """(owner pid, bounds) of normal app windows, hidden ones included."""
+    info = cg.CGWindowListCopyWindowInfo(LIST_NO_DESKTOP, 0)
     if not info:
         return
     try:
@@ -105,13 +114,17 @@ def _windows(options: int) -> Iterator[tuple[int, CGRect]]:
 
 def game_windows(names: list[str]) -> list[tuple[int, int, str]]:
     wanted = {n.lower() for n in names}
-    owners = {pid for pid, r in _windows(LIST_ALL) if min(r.w, r.h) >= MIN_GAME_SIZE}
+    owners = {pid for pid, r in _windows() if min(r.w, r.h) >= MIN_GAME_SIZE}
     return [(pid, pid, "Roblox") for pid in sorted(owners) if process_name(pid).lower() in wanted]
 
 
 def foreground_window() -> int:
-    # Not NSWorkspace: its answer goes stale in a program without an AppKit run loop.
-    return next((pid for pid, r in _windows(LIST_ON_SCREEN) if min(r.w, r.h) > 40), 0)
+    # Not the topmost window: it can belong to an inactive app. Not NSWorkspace either: its
+    # answer goes stale in a program without an AppKit run loop.
+    serial, pid = ProcessSerial(), c_int()
+    if cg.GetFrontProcess(serial) or cg.GetProcessPID(serial, byref(pid)):
+        return 0
+    return pid.value
 
 
 def is_window(pid: int) -> bool:
@@ -190,10 +203,15 @@ def focus_window(app: int, pid: int) -> bool:
     if _ax_flag(app, "AXHidden"):
         cg.AXUIElementSetAttributeValue(app, _str("AXHidden"), CF_FALSE)
     _docked(app, restore=True)
-    for _ in range(20):  # a full-screen Roblox lives on its own Space: sliding there takes a while
+    serial = ProcessSerial()
+    known = cg.GetProcessForPID(pid, serial) == 0
+    for attempt in range(20):  # a full-screen Roblox lives on its own Space: sliding there takes a while
         if foreground_window() == pid:
             return True
-        cg.AXUIElementSetAttributeValue(app, _str("AXFrontmost"), CF_TRUE)
+        if known and attempt % 5 < 4:
+            cg.SetFrontProcess(serial)
+        else:
+            cg.AXUIElementSetAttributeValue(app, _str("AXFrontmost"), CF_TRUE)
         time.sleep(0.1)
     return foreground_window() == pid
 

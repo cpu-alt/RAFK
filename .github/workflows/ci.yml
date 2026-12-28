@@ -43,13 +43,6 @@ jobs:
         with:
           python-version: "3.13"
       - run: python tests/live.py
-      - if: failure() && runner.os == 'macOS'
-        run: python tests/mac_debug.py
-      - if: failure() && runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: screen-${{ matrix.os }}
-          path: screen.png
 
   live-linux:
     strategy:
