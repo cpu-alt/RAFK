@@ -22,5 +22,5 @@ while len(got) < 2:
     _, _, kind, code, value = struct.unpack("@llHHi", data)
     if kind == 1:
         got.append((code, value))
-print(event, got)
+print(event, got, flush=True)
 os._exit(got != [(57, 1), (57, 0)])

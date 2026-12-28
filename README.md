@@ -2,11 +2,34 @@
 
 [![CI](https://github.com/cpu-alt/RAFK/actions/workflows/ci.yml/badge.svg)](https://github.com/cpu-alt/RAFK/actions/workflows/ci.yml)
 
-Anti-AFK Roblox pour Windows : lance ton jeu, pars, RAFK garde ta session en vie
+Anti-AFK Roblox pour **Windows, macOS et Linux** : lance ton jeu, pars, RAFK garde ta session en vie
 (Roblox déconnecte après 20 min d'inactivité) et relance le jeu s'il plante.
 
 Il ne touche pas au jeu : pas d'injection, pas de lecture mémoire. Il envoie
 simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
+
+## Compatibilité
+
+| Système | Roblox | Ce qu'il faut savoir |
+| --- | --- | --- |
+| Windows 10 / 11 | officiel | rien à régler |
+| macOS (Apple Silicon et Intel) | officiel | [une permission à donner](#macos) |
+| Linux, X11 | [Sober](https://sober.vinegarhq.org) | rien à régler |
+| Linux, Sway / Hyprland / niri… | Sober | rien à régler |
+| Linux, GNOME / KDE en Wayland | Sober | [une commande à lancer une fois](#linux) |
+
+Selon le système :
+
+| | Windows | macOS | Linux X11 | Sway, Hyprland, niri… | GNOME / KDE Wayland |
+| --- | --- | --- | --- | --- | --- |
+| Actions, auto-rejoin, déconnexions, anti-veille | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Mode invisible | ✔ | ✘ | ✔ avec un compositeur | ✘ | ✔ avec un compositeur |
+| Raccourci F8 | ✔ | ✔ | ✔ | [autrement](#dépannage) | [autrement](#dépannage) |
+| Roblox figé détecté | ✔ | ✔ | ✘ | ✘ | ✘ |
+| Icône de notification | ✔ | tableau de bord | tableau de bord | tableau de bord | tableau de bord |
+
+Téléphones, consoles et ChromeOS : impossible, ces systèmes ne laissent aucun
+programme envoyer des touches à un autre.
 
 ## Fonctionnalités
 
@@ -16,14 +39,15 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
   avant de prendre le focus, et ne force l'action qu'avant le kick. Si tu joues,
   il ne fait rien. Le focus revient ensuite sur ta fenêtre, et Roblox est
   re-minimisé s'il l'était.
-- **Invisible** (`stealth`) : Roblox n'accepte les touches que s'il a le focus
+- **Invisible** (`stealth`, Windows et Linux X11) : Roblox n'accepte les touches que s'il a le focus
   (testé : touches et molette envoyées en arrière-plan sont ignorées). RAFK le
   lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
   de flash à l'écran.
-- **Tableau de bord + icône dans la zone de notification** (la petite flèche
-  de la barre des tâches) : clic gauche pour ouvrir un petit panneau au-dessus
-  de l'horloge (prochaine action, jauge du kick, boutons agir/pause, mode
-  invisible), clic droit pour agir, mettre en pause ou quitter. L'icône ferme
+- **Tableau de bord** : un petit panneau avec la prochaine action, la jauge du
+  kick et les boutons agir, pause et quitter.
+- **Icône dans la zone de notification** (Windows, la petite flèche de la barre
+  des tâches) : clic gauche pour ouvrir le tableau de bord au-dessus
+  de l'horloge, clic droit pour agir, mettre en pause ou quitter. L'icône ferme
   les yeux quand RAFK est en pause.
 - **Multi-comptes** : gère toutes les fenêtres Roblox ouvertes.
 - **Auto-rejoin** : si Roblox se ferme, crash ou se fige, RAFK nettoie les
@@ -38,51 +62,97 @@ simplement des touches clavier à la fenêtre Roblox, comme tu le ferais.
 
 ## Installation
 
-Windows + [Python 3.11+](https://www.python.org/downloads/).
+**Le plus simple, sur les trois systèmes**, avec [uv](https://docs.astral.sh/uv/getting-started/installation/)
+(il installe lui-même le bon Python) :
+
+```bash
+uv tool install git+https://github.com/cpu-alt/RAFK.git
+rafk --open
+```
+
+**Ou depuis les sources**, avec [Python 3.11+](https://www.python.org/downloads/) :
 
 ```bash
 git clone https://github.com/cpu-alt/RAFK.git
-cd RAFK
-copy config.example.toml config.toml
+```
+
+| Système | Pour lancer |
+| --- | --- |
+| Windows | double-clic sur `RAFK.pyw` (sans console) ou `RAFK.bat` (avec console) |
+| macOS | double-clic sur `RAFK.command` |
+| Linux | `./RAFK.sh` |
+
+Le tableau de bord s'ouvre tout seul. Relancer RAFK alors qu'il tourne le rouvre
+simplement. Pour arrêter : « Quit RAFK » (dans le menu de l'icône sous Windows, sur
+le tableau de bord ailleurs) ou Ctrl+C dans le terminal.
+
+### macOS
+
+macOS demande une permission pour envoyer des touches : **Réglages Système >
+Confidentialité et sécurité > Accessibilité**, active **Terminal** (ou l'application
+d'où tu lances RAFK), puis relance RAFK.
+
+### Linux
+
+Roblox tourne sur Linux avec [Sober](https://sober.vinegarhq.org). Sous **GNOME ou KDE
+en Wayland**, le bureau cache les fenêtres aux autres applications : fais passer Sober
+par XWayland, une seule fois, puis relance-le.
+
+```bash
+flatpak override --user --nosocket=wayland --socket=x11 org.vinegarhq.Sober
+```
+
+Sur ces deux bureaux, si ta fenêtre est en Wayland natif, RAFK réduit Roblox après chaque
+action pour te la rendre. Si le bureau demande à chaque fois d'autoriser le contrôle du
+clavier, donne à RAFK son propre clavier virtuel, puis redémarre :
+
+```bash
+echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-rafk-uinput.rules
 ```
 
 ## Utilisation
 
-Le plus simple : double-clique sur **`RAFK.pyw`**. Pas de console : RAFK se
-range dans la zone de notification et ouvre son tableau de bord. Le relancer
-alors qu'il tourne rouvre simplement le tableau de bord.
-
-`RAFK.bat` lance RAFK avec une console (pratique pour voir une erreur de config).
-
-En ligne de commande :
+Avec `uv`, la commande est `rafk` ; depuis les sources, `python -m rafk` (`python3` sur
+macOS et Linux).
 
 | Commande | Effet |
 | --- | --- |
-| `python -m rafk` | anti-AFK sur les fenêtres Roblox ouvertes |
-| `python -m rafk --place 920587237` | lance ce jeu, garde-le actif, relance si besoin |
-| `python -m rafk --list` | diagnostic : fenêtres et processus Roblox détectés |
-| `python -m rafk --once` | une seule action puis quitte (test) |
-| `python -m rafk -c autre.toml` | autre fichier de config |
-| `python -m rafk --open` | ouvre aussi le tableau de bord au démarrage |
+| `rafk` | anti-AFK sur les fenêtres Roblox ouvertes |
+| `rafk --place 920587237` | lance ce jeu, garde-le actif, relance si besoin |
+| `rafk --list` | diagnostic : fenêtres Roblox détectées, réglages manquants |
+| `rafk --once` | une seule action puis quitte (test) |
+| `rafk -c autre.toml` | autre fichier de config |
+| `rafk --pause` | met en pause / reprend le RAFK qui tourne |
+| `rafk --open` | ouvre aussi le tableau de bord au démarrage |
 
 L'ID du jeu est le nombre dans l'URL : `roblox.com/games/`**`920587237`**`/...`
 
-Toutes les options sont commentées dans [`config.example.toml`](config.example.toml).
+Toutes les options sont commentées dans [`config.example.toml`](config.example.toml). RAFK
+lit `config.toml` dans le dossier courant, sinon dans le sien : `%LOCALAPPDATA%\RAFK`
+(Windows), `~/Library/Application Support/RAFK` (macOS) ou `~/.local/share/rafk` (Linux).
 
 ## Dépannage
 
 - **« Aucune fenêtre Roblox trouvée » alors que Roblox tourne** : lance
-  `python -m rafk --list`. Si tu vois « Roblox tourne SANS fenêtre de jeu »,
+  `rafk --list`, il dit ce qui manque. Si tu vois « Roblox tourne SANS fenêtre de jeu »,
   un lancement est resté bloqué : ferme-le dans le Gestionnaire des tâches
   (RAFK le fait tout seul en mode `--place`).
 - **Le raccourci F8 ne marche pas** : une autre appli l'utilise, change
-  `pause_hotkey`.
+  `pause_hotkey`. Sur Mac, F8 s'obtient souvent avec fn+F8. Sous Wayland, aucune
+  application ne peut écouter tout le clavier : dans les réglages du bureau, associe un
+  raccourci à la commande `rafk --pause`.
 
 ## Développement
 
 ```bash
 python -m unittest discover -s tests -v
+python tests/live.py    # vraies fenêtres, vraies touches : prend le focus ~30 s
 ```
+
+La CI lance les deux sur Windows, macOS, X11, Sway, GNOME et KDE, avec une fausse
+fenêtre Roblox. Un système = un module (`winapi.py`, `macapi.py`, `linuxapi.py`), choisi
+par `system.py`.
 
 ## Avertissement
 

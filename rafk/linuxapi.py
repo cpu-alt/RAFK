@@ -88,8 +88,11 @@ _last_focused = 0
 
 
 def foreground_window() -> int:
-    active = _windows().active() if _windows() else 0
-    return active or (WAYLAND_WINDOW if _through_xwayland() else 0)
+    windows = _windows()
+    active = windows.active() if windows else 0
+    if _through_xwayland() and not windows.exists(active):  # GNOME says 0, KDE a placeholder
+        return WAYLAND_WINDOW
+    return active
 
 
 def is_window(window: int) -> bool:
