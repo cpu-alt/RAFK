@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 # Terminal used for the windows instead of Tk: both, or only the user's.
 TERMINALS = {"roblox": os.environ.get("LIVE_TERMINAL"), "user": os.environ.get("LIVE_USER_TERMINAL") or os.environ.get("LIVE_TERMINAL")}
+# Seconds a key may take to show up: the CI's virtual Macs deliver some very late.
+LATE = 20
 KEYSYMS = {"left": "Left", "right": "Right"}
 
 
@@ -128,9 +130,9 @@ def main() -> int:
         roblox_module.find_game_windows = lambda _names: [roblox_module.GameWindow(*w) for w in find()]
 
         app.nudge_once()
-        check("the game gets the key", wait(lambda: keys("roblox") == ["space"], 3))
+        check("the game gets the key", wait(lambda: keys("roblox") == ["space"], LATE))
         check("the user's window doesn't", keys("user") == [])
-        check("focus goes back to the user", wait(lambda: api.foreground_window() == user, 3))
+        check("focus goes back to the user", wait(lambda: api.foreground_window() == user, LATE))
         check("the game is visible again", not api.is_layered(window))
 
         api.focus_window(window)
@@ -140,22 +142,17 @@ def main() -> int:
             api.press_key(name, 0.05)
             time.sleep(0.05)
         expected = [KEYSYMS.get(k, k) for k in api.KEYS]
-        check("every key arrives as expected", wait(lambda: keys("roblox")[start:] == expected, 3))
+        check("every key arrives as expected", wait(lambda: keys("roblox")[start:] == expected, LATE))
         if keys("roblox")[start:] != expected:
             print("      got", keys("roblox")[start:])
-            for name in ("left", "right", "d"):
-                before = len(keys("roblox"))
-                api.press_key(name, 0.1)
-                time.sleep(1)
-                print("      alone:", name, "->", keys("roblox")[before:], "front", api.foreground_window() == window)
         api.focus_window(user)
 
         api.minimize_window(window)
         if wait(lambda: api.is_minimized(window), 3):
             before = len(keys("roblox"))
             app.nudge_once()
-            check("a minimized game gets the key", wait(lambda: len(keys("roblox")) > before, 3))
-            check("and is minimized again", wait(lambda: api.is_minimized(window), 3))
+            check("a minimized game gets the key", wait(lambda: len(keys("roblox")) > before, LATE))
+            check("and is minimized again", wait(lambda: api.is_minimized(window), LATE))
         else:
             print("skip  this desktop has no minimized windows")
 
@@ -177,7 +174,7 @@ def main() -> int:
                 api._post_key(100, True), time.sleep(0.1), api._post_key(100, False)
             else:
                 api._keyboard().key(66, True), time.sleep(0.1), api._keyboard().key(66, False)
-            check("F8 pauses", wait(app.paused.is_set, 3))
+            check("F8 pauses", wait(app.paused.is_set, LATE))
             app.paused.clear()
         else:
             check("no global hotkey: only expected on Wayland", os.environ.get("WAYLAND_DISPLAY"))

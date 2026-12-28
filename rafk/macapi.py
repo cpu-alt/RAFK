@@ -297,14 +297,14 @@ def hotkey_loop(number: int, on_press: Callable[[], None], ready: threading.Even
     if number > len(F_KEYS):
         return False
     ready.set()
-    # shortcut: polled 20×/s, a tap shorter than 50 ms can be missed; a real listener needs an AppKit main loop
+    # shortcut: polled 50×/s, a tap shorter than 20 ms can be missed; a real listener needs an AppKit main loop
     was_down = False
     while True:
         down = cg.CGEventSourceKeyState(HID_STATE, F_KEYS[number - 1])
         if down and not was_down:
             on_press()
         was_down = down
-        time.sleep(0.05)
+        time.sleep(0.02)
 
 
 # --- Power & diagnostics -----------------------------------------------------
