@@ -37,6 +37,7 @@ class DashboardTests(unittest.TestCase):
             with urllib.request.urlopen(req, timeout=5) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as err:
+            err.close()
             return err.code, b""
 
     def test_serves_page_and_state(self):

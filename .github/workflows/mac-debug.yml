@@ -2,6 +2,7 @@ name: mac-debug
 on:
   push:
     branches: ["claude/**"]
+    paths: [tests/mac_debug.py]
 jobs:
   debug:
     runs-on: macos-15-intel

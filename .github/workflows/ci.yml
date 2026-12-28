@@ -25,6 +25,9 @@ jobs:
           pip install .
           rafk --version
           rafk --help
+      - name: Launcher
+        if: runner.os != 'Windows'
+        run: ./RAFK.command --version
 
   # Real windows, real keys: tests/live.py
   live:
