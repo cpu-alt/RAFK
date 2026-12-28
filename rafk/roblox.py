@@ -16,13 +16,14 @@ class GameWindow:
 
 
 def roblox_pids(process_names: list[str]) -> set[int]:
+    """Every Roblox process. Walks all processes: not for the every-second path."""
     names = {n.lower() for n in process_names}
     return {pid for pid, name in api.list_processes() if name.lower() in names}
 
 
 def find_game_windows(process_names: list[str]) -> list[GameWindow]:
     """Game windows of the Roblox client."""
-    return [GameWindow(*w) for w in api.game_windows(roblox_pids(process_names), process_names)]
+    return [GameWindow(*w) for w in api.game_windows(process_names)]
 
 
 def windowless_pids(process_names: list[str]) -> set[int]:

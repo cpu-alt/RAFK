@@ -41,6 +41,8 @@ class LogWatcher:
         if path is None:
             return None
         offset = self._offsets.get(stat.st_ino, 0)
+        if offset == stat.st_size:  # nothing new: don't even open it
+            return None
         if offset > stat.st_size:  # emptied and started over
             offset = 0
         try:

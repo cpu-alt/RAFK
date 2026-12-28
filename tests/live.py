@@ -94,10 +94,10 @@ def main() -> int:
             shutil.copy(shutil.which("dash"), folder / "sober")
             processes.append(subprocess.Popen([str(folder / "sober"), "-c", "sleep 300; :"]))
             names = ["sober"]
-            find = lambda: api.game_windows(roblox_module.roblox_pids(names), names)  # noqa: E731
+            find = lambda: api.game_windows(names)  # noqa: E731
         else:
             names = [next(iter({n for p, n in api.list_processes() if p == roblox.pid}), "?")]
-            find = lambda: [w for w in api.game_windows({roblox.pid}, names)]  # noqa: E731
+            find = lambda: [w for w in api.game_windows(names) if w[1] == roblox.pid]  # noqa: E731
         print("process name:", names, "| problems:", api.problems())
         game = wait(find)
         check("finds the game window", len(game) == 1)

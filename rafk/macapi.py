@@ -103,9 +103,10 @@ def _windows(options: int) -> Iterator[tuple[int, CGRect]]:
         cf.CFRelease(info)
 
 
-def game_windows(pids: set[int], _names: list[str]) -> list[tuple[int, int, str]]:
-    owners = {pid for pid, r in _windows(LIST_ALL) if min(r.w, r.h) >= MIN_GAME_SIZE} if pids else set()
-    return [(pid, pid, "Roblox") for pid in sorted(pids & owners)]
+def game_windows(names: list[str]) -> list[tuple[int, int, str]]:
+    wanted = {n.lower() for n in names}
+    owners = {pid for pid, r in _windows(LIST_ALL) if min(r.w, r.h) >= MIN_GAME_SIZE}
+    return [(pid, pid, "Roblox") for pid in sorted(owners) if process_name(pid).lower() in wanted]
 
 
 def foreground_window() -> int:
@@ -229,12 +230,14 @@ def set_invisible(_pid: int, _invisible: bool) -> None:
 def list_processes() -> list[tuple[int, str]]:
     pids = (c_int * 8192)()
     count = libproc.proc_listallpids(pids, ctypes.sizeof(pids))
+    return [(pid, process_name(pid)) for pid in pids[: max(count, 0)]]
+
+
+def process_name(pid: int) -> str:
+    """"" if the process is gone."""
     name = ctypes.create_string_buffer(256)
-    result = []
-    for pid in pids[: max(count, 0)]:
-        if libproc.proc_name(pid, name, len(name)) > 0:
-            result.append((pid, name.value.decode(errors="replace")))
-    return result
+    libproc.proc_name(pid, name, len(name))
+    return name.value.decode(errors="replace")
 
 
 def launch(uri: str) -> None:

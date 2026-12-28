@@ -119,6 +119,8 @@ kernel32.GetCurrentThreadId.restype = wintypes.DWORD
 kernel32.GetTickCount.restype = wintypes.DWORD
 kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
 kernel32.OpenProcess.restype = wintypes.HANDLE
+kernel32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 # --- Windows -----------------------------------------------------------------
@@ -153,18 +155,18 @@ def window_class(hwnd: int) -> str:
     return buf.value
 
 
-def game_windows(pids: set[int], _names: list[str]) -> list[tuple[int, int, str]]:
+def game_windows(names: list[str]) -> list[tuple[int, int, str]]:
     """(window, pid, title) of visible game windows (tray/IME windows excluded)."""
+    wanted = {n.lower() for n in names}
     windows = []
-    for hwnd in enum_windows() if pids else []:
+    for hwnd in enum_windows():
         if not is_visible(hwnd):
-            continue
-        pid = window_pid(hwnd)
-        if pid not in pids:
             continue
         title = window_title(hwnd)
         if window_class(hwnd) == GAME_WINDOW_CLASS or "roblox" in title.lower():
-            windows.append((hwnd, pid, title))
+            pid = window_pid(hwnd)
+            if process_name(pid).lower() in wanted:  # last: a browser tab can be titled Roblox too
+                windows.append((hwnd, pid, title))
     return windows
 
 
@@ -264,6 +266,20 @@ def list_processes() -> list[tuple[int, str]]:
     finally:
         kernel32.CloseHandle(snap)
     return result
+
+
+def process_name(pid: int) -> str:
+    """Exe name, "" if the process is gone or off limits."""
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return ""
+    try:
+        path = ctypes.create_unicode_buffer(1024)
+        size = wintypes.DWORD(len(path))
+        ok = kernel32.QueryFullProcessImageNameW(handle, 0, path, ctypes.byref(size))
+        return os.path.basename(path.value) if ok else ""
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def terminate_process(pid: int) -> bool:

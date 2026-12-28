@@ -75,12 +75,21 @@ def _on_gnome() -> bool:
 # --- Windows -----------------------------------------------------------------
 
 
-def game_windows(pids: set[int], names: list[str]) -> list[tuple[int, int, str]]:
+_window_pids: dict[int, int] = {}
+
+
+def game_windows(names: list[str]) -> list[tuple[int, int, str]]:
+    wanted = {n.lower() for n in names}
     found = []
     for window, wm_class, title, pid in _windows().windows() if _windows() else []:
-        if any(n.lower() in wm_class.lower() for n in names):
-            # Flatpak apps can report their pid inside the sandbox, or none: use the real one.
-            found.append((window, pid if pid in pids else min(pids, default=0), title or "Sober"))
+        if not any(n in wm_class.lower() for n in wanted):
+            continue
+        # Flatpak apps can report their pid inside the sandbox, or none: find the real one, once.
+        pid = _window_pids.get(window, pid)
+        if process_name(pid).lower() not in wanted:
+            pid = min((p for p, name in list_processes() if name.lower() in wanted), default=0)
+        _window_pids[window] = pid
+        found.append((window, pid, title or "Sober"))
     return found
 
 
@@ -141,14 +150,16 @@ def set_invisible(window: int, invisible: bool) -> None:
 
 
 def list_processes() -> list[tuple[int, str]]:
-    result = []
-    for entry in Path("/proc").iterdir():
-        if entry.name.isdigit():
-            try:
-                result.append((int(entry.name), (entry / "comm").read_text().strip()))
-            except OSError:  # ended meanwhile
-                pass
-    return result
+    return [(int(pid), process_name(int(pid))) for pid in os.listdir("/proc") if pid.isdigit()]
+
+
+def process_name(pid: int) -> str:
+    """"" if the process is gone."""
+    try:
+        with open(f"/proc/{pid}/comm") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
 
 
 def terminate_process(pid: int) -> bool:
@@ -286,7 +297,7 @@ def problems(prompt: bool = False) -> list[str]:
     if not _windows():
         return ["Aucune session graphique trouvée (ni WAYLAND_DISPLAY, ni DISPLAY utilisable)"]
     found = []
-    if _through_xwayland() and any(name in PROCESS_NAMES for _, name in list_processes()) and not game_windows(set(), PROCESS_NAMES):
+    if _through_xwayland() and any(name in PROCESS_NAMES for _, name in list_processes()) and not game_windows(PROCESS_NAMES):
         found.append(
             "Sober tourne, mais sa fenêtre est invisible pour RAFK : soit il démarre, soit il est en Wayland natif, "
             "que ce bureau cache aux autres applications. Dans ce cas, une seule fois : "
