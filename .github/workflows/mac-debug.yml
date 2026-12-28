@@ -4,7 +4,7 @@ on:
     branches: ["claude/**"]
 jobs:
   debug:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4

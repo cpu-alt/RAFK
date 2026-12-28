@@ -42,5 +42,14 @@ for how in (ax, carbon):
         before = {k: len(keys(k)) for k in pids}
         m.press_key("w"); time.sleep(.5)
         print("  key went to", {k: keys(k)[before[k]:] for k in pids}, flush=True)
+import threading
+for hold in (0.1, 0.1, 0.3):
+    seen = {0: 0, 1: 0}; n = 0; end = time.monotonic() + hold + 0.6
+    threading.Thread(target=lambda: (time.sleep(.2), m._post_key(100, True), time.sleep(hold), m._post_key(100, False))).start()
+    while time.monotonic() < end:
+        n += 1
+        for s in seen: seen[s] += cg.CGEventSourceKeyState(s, 100)
+        time.sleep(0.01)
+    print("  F8 hold", hold, "polls", n, "seen down per state", seen, flush=True)
 subprocess.run(["screencapture", "-x", "screen.png"])
 a.kill(); b.kill()
