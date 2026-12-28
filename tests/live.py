@@ -143,6 +143,11 @@ def main() -> int:
         check("every key arrives as expected", wait(lambda: keys("roblox")[start:] == expected, 3))
         if keys("roblox")[start:] != expected:
             print("      got", keys("roblox")[start:])
+            for name in ("left", "right", "d"):
+                before = len(keys("roblox"))
+                api.press_key(name, 0.1)
+                time.sleep(1)
+                print("      alone:", name, "->", keys("roblox")[before:], "front", api.foreground_window() == window)
         api.focus_window(user)
 
         api.minimize_window(window)

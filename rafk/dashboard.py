@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import shutil
+import socketserver
 import subprocess
 import sys
 import threading
@@ -38,10 +39,17 @@ class LogBuffer(logging.Handler):
         self.lines.append({"id": self._seq, "t": record.created, "level": record.levelname, "msg": record.getMessage()})
 
 
+class _Server(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # HTTPServer's own version looks up the machine's name, which can hang for 30 s on a Mac.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 class Dashboard:
     def __init__(self, app, port: int):
         self.app = app
-        self.server = ThreadingHTTPServer(("127.0.0.1", port), _make_handler(self))  # OSError if port taken
+        self.server = _Server(("127.0.0.1", port), _make_handler(self))  # OSError if port taken
         self.port = self.server.server_port
         self.url = f"http://127.0.0.1:{self.port}/"
         self.logs = LogBuffer()
