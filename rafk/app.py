@@ -22,6 +22,7 @@ JOINED_PATTERN = "Connection accepted from"
 OWN_INPUT_GRACE = 1.0
 # Roblox couldn't be focused: wait before trying again.
 RETRY_SECONDS = 15
+SETUP_CHECK_SECONDS = 60
 
 
 @dataclass
@@ -67,6 +68,8 @@ class AntiAfk:
         # "Disconnected" dialog, so nudging it is pointless until a new one appears.
         self.disconnected = False
         self._last_error = ""
+        self.setup_problems: list[str] = []  # a missing permission, a hidden window…
+        self._next_setup_check = 0.0
 
     # --- public -------------------------------------------------------------
 
@@ -127,6 +130,7 @@ class AntiAfk:
             "force_after": self.cfg.force_after_seconds,
             "place_id": self.cfg.place_id,
             "disconnected": self.disconnected,
+            "needs_setup": bool(self.setup_problems),
             "windows": [
                 {
                     "hwnd": hwnd,
@@ -151,6 +155,8 @@ class AntiAfk:
 
     def tick(self) -> None:
         now = time.monotonic()
+        if now >= self._next_setup_check:
+            self._check_setup(now)
         found = roblox.find_game_windows(self.cfg.process_names)
         self._sync_windows(found, now)
         self._check_disconnect(found)
@@ -180,6 +186,14 @@ class AntiAfk:
                 due.append(hwnd)
         if due:
             self._nudge(due)
+
+    def _check_setup(self, now: float) -> None:
+        self._next_setup_check = now + SETUP_CHECK_SECONDS
+        problems = api.problems()
+        for problem in problems:
+            if problem not in self.setup_problems:
+                log.warning(problem)
+        self.setup_problems = problems
 
     def _sync_windows(self, found: list[roblox.GameWindow], now: float) -> None:
         current = {w.hwnd for w in found}

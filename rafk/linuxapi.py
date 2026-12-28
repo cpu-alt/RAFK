@@ -285,7 +285,8 @@ def problems(prompt: bool = False) -> list[str]:
     found = []
     if _through_xwayland() and any(name in PROCESS_NAMES for _, name in list_processes()) and not game_windows(set(), PROCESS_NAMES):
         found.append(
-            "Sober tourne en Wayland natif, que ce bureau cache aux autres applications. Une seule fois : "
+            "Sober tourne, mais sa fenêtre est invisible pour RAFK : soit il démarre, soit il est en Wayland natif, "
+            "que ce bureau cache aux autres applications. Dans ce cas, une seule fois : "
             f"flatpak override --user {' '.join(X11_ONLY)} {SOBER}, puis relance Sober"
         )
     if not _keyboard():

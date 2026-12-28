@@ -1,7 +1,8 @@
 """Live check, run by the CI on each OS: real windows, real focus, real keys.
 
     python tests/live.py          one "Roblox" and one "user" window, driven by RAFK
-    LIVE_TERMINAL=foot …          native Wayland windows instead of Tk ones
+    LIVE_TERMINAL=foot …          native Wayland windows instead of Tk (X11) ones
+    LIVE_USER_TERMINAL=foot …     only the user's window
 
 It takes the focus for about 30 s: don't run it while you use the computer.
 """
@@ -16,7 +17,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-TERMINAL = os.environ.get("LIVE_TERMINAL")
+# Terminal used for the windows instead of Tk: both, or only the user's.
+TERMINALS = {"roblox": os.environ.get("LIVE_TERMINAL"), "user": os.environ.get("LIVE_USER_TERMINAL") or os.environ.get("LIVE_TERMINAL")}
 KEYSYMS = {"left": "Left", "right": "Right"}
 
 
@@ -49,6 +51,7 @@ def main() -> int:
     import logging
 
     from rafk import hotkeys
+    from rafk import roblox as roblox_module
     from rafk.app import AntiAfk
     from rafk.config import from_dict
     from rafk.system import api
@@ -77,8 +80,8 @@ def main() -> int:
 
     def open_window(name: str, title: str, x: int) -> subprocess.Popen:
         me, out = str(Path(__file__).resolve()), str(folder / name)
-        if TERMINAL:
-            cmd = [TERMINAL, "--app-id", title, sys.executable, me, "--terminal", out]
+        if TERMINALS[name]:
+            cmd = [TERMINALS[name], "--app-id", title, sys.executable, me, "--terminal", out]
         else:
             cmd = [sys.executable, me, "--window", title, out, str(x)]
         processes.append(subprocess.Popen(cmd))
@@ -88,10 +91,10 @@ def main() -> int:
     try:
         roblox = open_window("roblox", "sober" if linux else "Roblox", 40)
         if linux:  # found by window class; the pid comes from a process named "sober"
-            shutil.copy(shutil.which("sleep"), folder / "sober")
-            processes.append(subprocess.Popen([str(folder / "sober"), "300"]))
+            shutil.copy(shutil.which("dash"), folder / "sober")
+            processes.append(subprocess.Popen([str(folder / "sober"), "-c", "sleep 300; :"]))
             names = ["sober"]
-            find = lambda: api.game_windows({processes[1].pid}, names)  # noqa: E731
+            find = lambda: api.game_windows(roblox_module.roblox_pids(names), names)  # noqa: E731
         else:
             names = [next(iter({n for p, n in api.list_processes() if p == roblox.pid}), "?")]
             find = lambda: [w for w in api.game_windows({roblox.pid}, names)]  # noqa: E731
@@ -114,7 +117,6 @@ def main() -> int:
                          "user_idle_seconds": 2, "detect_disconnect": False, "pause_hotkey": "F8"})
         app = AntiAfk(cfg)
         # Only our fake window, whatever else has the same process name.
-        from rafk import roblox as roblox_module
         roblox_module.find_game_windows = lambda _names: [roblox_module.GameWindow(*w) for w in find()]
 
         app.nudge_once()
@@ -148,8 +150,10 @@ def main() -> int:
         idle = api.idle_seconds()
         check(f"idle time grows ({idle:.1f} s)", 1.5 < idle)
         api.press_key("d")
-        idle = wait(lambda: api.idle_seconds() < 1.5, 4)
-        check("idle time drops on input", idle)
+        if linux and api._through_xwayland():
+            print("skip  a key sent to XWayland isn't user input for the desktop")
+        else:
+            check("idle time drops on input", wait(lambda: api.idle_seconds() < 1.5, 4))
 
         listener = hotkeys.HotkeyListener("F8", app.toggle_pause)
         listener.start()

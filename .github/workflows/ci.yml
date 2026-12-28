@@ -58,8 +58,16 @@ jobs:
               XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
               mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
           - desktop: kde
-            packages: kwin-wayland kwin-wayland-backend-virtual xwayland
+            packages: kwin-wayland xwayland foot
             run: sh tests/live-kde.sh
+          - desktop: kde, native windows
+            packages: kwin-wayland xwayland foot
+            run: LIVE_USER_TERMINAL=foot sh tests/live-kde.sh
+          - desktop: gnome, native windows
+            packages: mutter gnome-shell xwayland libglib2.0-bin foot
+            run: >-
+              LIVE_USER_TERMINAL=foot XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
+              mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
     name: live (${{ matrix.desktop }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -73,3 +81,8 @@ jobs:
         run: |
           export XDG_RUNTIME_DIR=$(mktemp -d)
           ${{ matrix.run }}
+      - name: Kernel keyboard
+        if: matrix.desktop == 'x11'
+        run: |
+          sudo modprobe uinput || sudo apt-get install -yq "linux-modules-extra-$(uname -r)" && sudo modprobe uinput
+          sudo python3 tests/live_uinput.py

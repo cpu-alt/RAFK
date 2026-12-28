@@ -127,8 +127,7 @@ def main() -> int:
     for name in ("SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda *_: app.stopping.set())
-    for problem in api.problems(prompt=True):
-        logging.warning(problem)
+    api.problems(prompt=True)  # macOS asks for its permission; the main loop logs what's missing
     try:
         if dash:
             dash.start()
