@@ -3,254 +3,247 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#d9dee7">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0d13">
 <meta name="google" content="notranslate">
 <title>RAFK</title>
 <link rel="icon" href="/icon.ico?v=2">
 <style>
-  /* The sky tells the state. The ground is the 20 minutes Roblox gives you: its edge is the kick. */
-  :root { --sky: #d9dee7; --ground: #56617a; --ink: #14213f; --head: #7b879d; --face: #fff; --last: #f2a93b; }
-  [data-tone="active"] { --sky: #bcddff; --ground: #1f479f; --head: #3d7bff; }
-  [data-tone="error"] { --sky: #ffd0c9; --ground: #96302c; --head: #d9463e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --sky: #2a303d; --ground: #56617a; --ink: #fff; --head: #98a3b8; }
-    [data-tone="active"] { --sky: #1a3270; --ground: #2f5fd0; --head: #6d9dff; }
-    [data-tone="error"] { --sky: #56202c; --ground: #a83a36; --head: #f0776f; }
+  /* Registered so that they fade: one change of tone recolors the whole panel smoothly. */
+  @property --a { syntax: "<color>"; inherits: true; initial-value: #78839a; }
+  @property --b { syntax: "<color>"; inherits: true; initial-value: #a9b3c7; }
+  :root {
+    --a: #78839a; --b: #a9b3c7; --text: #f3f5fa; --muted: #98a1b3; --line: rgb(255 255 255 / .08);
+    --smooth: cubic-bezier(.22, 1, .36, 1);
+    --spring: linear(0, .32 9%, .82 20%, 1.04 30%, 1.07 37%, 1.03 50%, .995 66%, 1);
+    height: 100%; background: #0b0d13; transition: --a .7s, --b .7s;
   }
-  :root[data-tone="paused"] { --sky: #1b2045; --ground: #434b86; --ink: #fff; --head: #e39a2b; }
+  :root[data-tone="active"] { --a: #3d7bff; --b: #4fe0ff; }
+  :root[data-tone="paused"] { --a: #f08a24; --b: #ffd166; }
+  :root[data-tone="error"] { --a: #f0445e; --b: #ff9a8b; }
 
   * { box-sizing: border-box; }
-  html { height: 100%; background: var(--sky); }
-  body {
-    height: 100%; max-width: 380px; max-height: 260px; margin: 0 auto; overflow: hidden; user-select: none;
-    display: flex; flex-direction: column; color: var(--ink);
-    /* A road-sign face that Windows and macOS already have. */
-    font: 13px/1.3 Bahnschrift, "DIN Alternate", system-ui, sans-serif;
+  body { height: 100%; margin: 0; color: var(--text); overflow: hidden; user-select: none; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  button { font: inherit; color: inherit; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
+  svg { display: block; }
+
+  .app {
+    height: 100%; max-width: 380px; max-height: 260px; margin: 0 auto; padding: 14px 16px 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: radial-gradient(circle 190px at 80px 76px, color-mix(in srgb, var(--a) 24%, transparent), transparent);
   }
-  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
-  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  [hidden] { display: none !important; }
+  .top { display: flex; align-items: center; gap: 18px; }
 
-  header { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px 0; }
-  h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
-  h1.word { font-size: 23px; line-height: 31px; }
-  p { margin: 0; }
-  nav { display: flex; gap: 12px; padding-top: 7px; }
-  nav button { padding: 0; opacity: .75; }
-  nav button:disabled { opacity: .4; pointer-events: none; }
-  nav button:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+  .ring { position: relative; flex: none; width: 128px; height: 128px; }
+  .ring svg.dial { transform: rotate(-90deg); overflow: visible; }
+  .dial circle { fill: none; stroke-width: 7; }
+  .track { stroke: var(--line); }
+  .danger { stroke: rgb(240 68 94 / .55); }
+  .arc { stroke: url(#tone); stroke-linecap: round; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--a) 65%, transparent)); transition: stroke-dashoffset 1.05s linear, opacity .4s; }
+  .arc.back { transition: stroke-dashoffset 1.1s var(--smooth), opacity .4s; }
+  .scan { transform-origin: 50% 50%; animation: scan 2.6s linear infinite; }
+  @keyframes scan { to { transform: rotate(360deg); } }
+  .dial .mark { fill: #fff; }
+  .pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--b); animation: pulse .9s var(--smooth) forwards; pointer-events: none; }
+  @keyframes pulse { from { opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
+  .center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
+  .center small { color: var(--muted); font-size: 11px; line-height: 1.2; margin-top: 1px; }
+  .center .glyph { color: var(--b); }
 
-  .scene { flex: 1; min-height: 44px; position: relative; margin-right: 46px; }
-  .next, .last { position: absolute; bottom: 0; z-index: 1; height: 4px; }
-  .next { width: 26px; height: 7px; margin-left: -13px; background: var(--head); border-radius: 3px 3px 0 0; } /* where it acts */
-  .last { right: 0; background: var(--last); } /* where it acts even if you're busy */
-  .guy { position: absolute; bottom: 4px; z-index: 2; width: 46px; height: 52px; margin-left: -23px; transition: left 1s linear; }
-  .guy svg { display: block; overflow: visible; }
-  .guy .skin { fill: var(--head); }
-  .guy rect.skin { stroke: var(--sky); stroke-width: 2; paint-order: stroke; }
-  .guy .face { fill: var(--face); }
-  .guy .eye { transform-box: fill-box; transform-origin: 50% 70%; transform: scaleY(var(--open, 1)); transition: transform .5s; }
-  .guy.fallen { bottom: -64px; margin-left: 5px; transform: rotate(75deg); }
+  .time { display: flex; font: 600 31px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .digit { height: 36px; overflow: hidden; }
+  .digit span { display: block; transition: transform .55s var(--smooth); }
+  .digit i { display: block; font-style: normal; height: 36px; }
 
-  .ground {
-    position: relative; margin-right: 46px; padding: 14px 10px 12px 14px; display: flex; align-items: center; gap: 8px;
-    background: var(--ground); color: #fff; border-top-right-radius: 3px;
+  .info { min-width: 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; color: var(--b); font-size: 12px; font-weight: 600; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); box-shadow: 0 0 8px var(--a); }
+  h1 { margin: 5px 0 3px; font: 600 17px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+  p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+  .in { animation: in .45s var(--smooth); }
+  @keyframes in { from { opacity: 0; filter: blur(4px); transform: translateY(5px); } }
+
+  .bar { display: flex; gap: 8px; }
+  .btn {
+    height: 42px; width: 42px; flex: none; display: grid; place-items: center; border-radius: 13px; color: var(--muted);
+    background: rgb(255 255 255 / .055); box-shadow: inset 0 0 0 1px var(--line);
+    transition: transform .45s var(--spring), background .2s, color .2s, opacity .3s;
   }
-  .ground::before { /* studs */
-    content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 4px;
-    background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ground) 5px 14px);
-  }
-  .edge { position: absolute; left: 100%; width: 46px; top: 16px; text-align: center; color: var(--ink); font-size: 12px; line-height: 1.15; }
-  .key { height: 32px; border-radius: 6px; background: rgb(255 255 255 / .16); }
-  .key:hover { background: rgb(255 255 255 / .26); }
-  .key:active { transform: translateY(1px); }
-  .key svg { width: 14px; height: 14px; display: block; margin: auto; fill: currentColor; }
-  #nudge { flex: 1; min-width: 88px; background: #fff; color: #14213f; font-weight: 600; font-size: 14px; }
-  #nudge:hover { background: #e6efff; }
-  #nudge:disabled { background: rgb(255 255 255 / .16); color: rgb(255 255 255 / .75); cursor: default; }
-  #pause { width: 34px; padding: 0; }
-  #stealth { display: flex; align-items: center; gap: 7px; padding: 0 9px; }
-  #stealth i { width: 24px; height: 14px; border-radius: 7px; background: rgb(255 255 255 / .3); padding: 2px; }
-  #stealth i::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 3px; background: #fff; transition: transform .2s; }
-  #stealth[aria-checked="true"] i { background: #fff; }
-  #stealth[aria-checked="true"] i::after { background: var(--ground); transform: translateX(10px); }
+  .btn:hover { background: rgb(255 255 255 / .1); color: var(--text); }
+  .btn:active { transform: scale(.93); transition-duration: .1s; }
+  .btn:disabled { opacity: .4; pointer-events: none; }
+  .btn.on { color: var(--b); background: color-mix(in srgb, var(--a) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 45%, transparent); }
+  [data-tone="error"] .btn.on { color: var(--text); background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+  .btn.main { flex: 1; width: auto; color: #0b0d13; background: #f3f5fa; box-shadow: none; font-weight: 600; font-size: 14px; }
+  .btn.main:hover { background: #fff; }
+  .btn.main:disabled { background: rgb(255 255 255 / .1); color: var(--text); }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .glyph .icon { width: 42px; height: 42px; stroke-width: 1.4; }
 
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .pulse { display: none; } }
 </style>
 </head>
 <body>
-<header>
-  <div role="status"><h1 id="title" class="word">&nbsp;</h1><p id="detail"></p></div>
-  <nav>
-    <button id="settings" type="button">Settings</button>
-    <button id="quit" type="button" hidden>Quit</button>
-  </nav>
-</header>
-
-<div class="scene" id="scene" role="img"><div class="last" id="last"></div><div class="next" id="next"></div></div>
-
-<div class="ground">
-  <button class="key" id="nudge" type="button">Act now</button>
-  <button class="key" id="pause" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="pause-icon" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
-  <button class="key" id="stealth" type="button" role="switch" title="Roblox stays invisible while RAFK presses its keys"><i></i>Stealth</button>
-  <span class="edge" id="edge">Kick<br>20 min</span>
-</div>
-
+<script src="/preact.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-const PAUSE = "M4 3h3v10H4zM9 3h3v10H9z";
-const PLAY = "M5 2.5v11l8.5-5.5z";
-const GUY = `<svg viewBox="0 0 32 36" aria-hidden="true">
-  <g transform="rotate(8 16 16)"><rect class="skin" x="2" y="2" width="28" height="28" rx="7"/>
-  <rect class="face eye" x="9" y="8.5" width="4.5" height="9" rx="2.2"/><rect class="face eye" x="18.5" y="8.5" width="4.5" height="9" rx="2.2"/>
-  <rect class="face" x="11" y="21.5" width="10" height="2.8" rx="1.4"/></g><path class="skin" d="M9 29h5v7H9zM18 29h5v7h-5z"/></svg>`;
-const START = 37; // px: the first head lines up with the text
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const guys = new Map();
-let state = null;
-let nudgeWait = null;
-let notice = null;
+const { html, render, useState, useEffect, useRef } = htmPreact;
 
-const clock = (s) => {
-  s = Math.max(0, Math.round(s));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const ICONS = {
+  pause: "M8 5v14M16 5v14",
+  play: "M7 4.5v15l12-7.5z",
+  ghost: "M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2zM9.5 11v.01M14.5 11v.01",
+  sliders: "M4 8h8M18 8h2M4 16h2M12 16h8M15 5.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 13.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+  power: "M12 3.500v8M6.8 7a7.5 7.5 0 1 0 10.4 0",
+  gamepad: "M7.5 7h9a5 5 0 0 1 4.9 4l.6 3.500a2.6 2.6 0 0 1-4.6 2L15.8 15H8.200l-1.6 1.500a2.6 2.6 0 0 1-4.6-2L2.6 11a5 5 0 0 1 4.9-4zM8 9.800v2.800M6.6 11.200h2.800M15.5 11.200v.01M17.5 9.800v.01",
+  alert: "M12 8v5M12 16.500v.01M12 3.500a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z",
 };
+const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
 
-// [tone, title, detail]. The window closest to the kick decides.
+/** What to show. The window closest to the kick decides. */
 function describe(s) {
+  if (!s) return { tone: "idle", pill: "Stopped", title: "RAFK is closed", detail: "Start it to stay in game", icon: "power" };
   const w = [...s.windows].sort((a, b) => b.elapsed - a.elapsed)[0];
-  const again = "Starting your game again";
-  if (s.paused) return ["paused", "Paused", s.hotkey ? `${s.hotkey} to resume` : "RAFK won't act"];
-  if (s.needs_setup) return ["error", "Setup needed", s.platform === "macos" ? "Allow it in Accessibility settings" : "Run rafk --list to see what's missing"];
-  if (s.disconnected) return ["error", "Disconnected", s.place_id ? again : "Reconnect in the Roblox window"];
-  if (!w) return s.place_id ? ["idle", "Roblox is closed", again] : ["idle", "Open Roblox", "Then leave, RAFK takes over"];
-  if (w.hung) return ["error", "Roblox froze", s.place_id ? "Restarting it if it stays frozen" : "Close it and open it again"];
-  if (w.focused && w.elapsed < 5) return ["active", "You're playing", "RAFK stays out of your way"];
-  if (w.elapsed < w.interval) return ["active", clock(w.interval - w.elapsed), "until the next action"];
-  return ["active", clock(s.force_after - w.elapsed), "or sooner, when you step away"];
+  const error = (title, detail) => ({ tone: "error", pill: "Attention", title, detail, icon: "alert", w });
+  if (s.paused) return { tone: "paused", pill: "Paused", title: "RAFK is resting", detail: s.hotkey ? `Press ${s.hotkey} to resume` : "Resume when you leave", icon: "pause" };
+  if (s.needs_setup) return error("Setup needed", s.platform === "macos" ? "Allow it in Accessibility settings" : "Run rafk --list to see why");
+  if (s.disconnected) return error("Disconnected", s.place_id ? "Starting your game again" : "Reconnect in Roblox");
+  if (!w) return { tone: "idle", pill: "Waiting", title: s.place_id ? "Roblox is closed" : "Open Roblox", detail: s.place_id ? "Starting your game again" : "Then leave, RAFK is on it", icon: "gamepad", scan: true };
+  if (w.hung) return error("Roblox froze", s.place_id ? "Restarting it if it stays frozen" : "Close it and open it again");
+  const active = { tone: "active", pill: "Active", w };
+  if (w.focused && w.elapsed < 5) return { ...active, title: "You're playing", detail: "RAFK stays out of it", icon: "gamepad" };
+  const games = s.windows.length > 1 ? `Guarding ${s.windows.length} games` : "Guarding Roblox";
+  const minutes = Math.floor(w.elapsed / 60);
+  if (w.elapsed < w.interval) return { ...active, title: games, detail: minutes ? `No input for ${minutes} min` : "Just active", left: w.interval - w.elapsed, caption: "next action" };
+  return { ...active, title: "You're busy", detail: "Acts when you step away", left: s.force_after - w.elapsed, caption: "at the latest" };
 }
 
-function drawGuys(s, acted) {
-  const ids = new Set(s.windows.map((w) => w.id));
-  for (const [id, guy] of guys) if (!ids.has(id)) { guy.remove(); guys.delete(id); }
-  s.windows.forEach((w, i) => {
-    let guy = guys.get(w.id);
-    if (!guy) {
-      guy = document.createElement("div");
-      guy.innerHTML = GUY;
-      guys.set(w.id, guy);
-      $("scene").append(guy);
+const Digit = ({ value }) => html`<div class="digit"><span style=${{ transform: `translateY(${-36 * value}px)` }}>
+  ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => html`<i>${n}</i>`)}</span></div>`;
+
+function Time({ seconds }) {
+  const s = Math.max(0, Math.round(seconds));
+  const digits = [...String(Math.floor(s / 60))].map(Number);
+  return html`<div class="time" aria-hidden="true">
+    ${digits.map((d, i) => html`<${Digit} key=${i - digits.length} value=${d} />`)}<span>:</span>
+    <${Digit} key="tens" value=${Math.floor(s / 10) % 6} /><${Digit} key="ones" value=${s % 10} /></div>`;
+}
+
+const R = 57;
+const LENGTH = 2 * Math.PI * R;
+
+/** The full circle is the 20 minutes Roblox gives you. */
+function Ring({ view, s }) {
+  const w = view.w;
+  const done = w && view.tone === "active" ? Math.min(1, w.elapsed / s.kick) : 0;
+  const before = useRef(0);
+  const back = done < before.current;
+  const opened = useRef(s?.nudges);
+  useEffect(() => { before.current = done; });
+  const last = s ? s.force_after / s.kick : .9;
+  const mark = w && view.tone === "active" ? 2 * Math.PI * w.interval / s.kick : null;
+  const circle = (name, from, size) => html`<circle class=${name} cx="64" cy="64" r=${R}
+    stroke-dasharray="${LENGTH * size} ${LENGTH}" stroke-dashoffset=${-LENGTH * from} />`;
+  return html`<div class="ring" role="img" aria-label=${w ? `${Math.floor(w.elapsed / 60)} of 20 minutes without input` : view.title}
+      title="The full circle is 20 minutes: that's when Roblox kicks you">
+    <svg class="dial" width="128" height="128" viewBox="0 0 128 128">
+      <defs><linearGradient id="tone" gradientUnits="userSpaceOnUse" x1="7" y1="64" x2="121" y2="64">
+        <stop offset="0" style="stop-color:var(--a)" /><stop offset="1" style="stop-color:var(--b)" /></linearGradient></defs>
+      ${circle("track", 0, last - .012)}${circle("danger", last + .012, 1 - last - .042)}
+      ${view.scan
+        ? html`<g class="scan" key="scan">${circle("arc", 0, .16)}</g>`
+        : html`<circle key="arc" class=${`arc ${back ? "back" : ""}`} cx="64" cy="64" r=${R} stroke-dasharray=${LENGTH}
+            style=${{ strokeDashoffset: LENGTH * (1 - done), opacity: done ? 1 : 0 }} />`}
+      ${mark !== null && html`<circle class="mark" cx=${64 + R * Math.cos(mark)} cy=${64 + R * Math.sin(mark)} r="2.5" />`}
+    </svg>
+    ${s && s.nudges !== opened.current && html`<div class="pulse" key=${s.nudges}></div>`}
+    <div class="center">${view.left === undefined
+      ? html`<div class="glyph in" key=${view.icon}><${Icon} name=${view.icon} /></div>`
+      : html`<${Time} seconds=${view.left} /><small>${view.caption}</small>`}</div>
+  </div>`;
+}
+
+function Button({ icon, label, ...props }) {
+  return html`<button class="btn" type="button" title=${label} aria-label=${label} ...${props}><${Icon} name=${icon} /></button>`;
+}
+
+function App() {
+  const [s, setState] = useState(undefined);
+  const [notice, setNotice] = useState(null);
+  const [acting, setActing] = useState(null);
+
+  const ask = async (path, options) => {
+    try {
+      const answer = await fetch(path, options);
+      if (!answer.ok) return null;
+      const state = await answer.json();
+      setState(state);
+      return state;
+    } catch {
+      setState(null);
+      return null;
     }
-    const before = guy.offsetLeft;
-    guy.className = s.disconnected ? "guy fallen" : "guy";
-    // Paused, RAFK doesn't know how long you've been away: asleep at the start.
-    const gone = s.disconnected ? 1 : s.paused ? 0 : Math.min(1, w.elapsed / s.kick);
-    guy.style.left = `calc(${START + i * 14}px + (100% - ${START + i * 14}px) * ${gone})`;
-    guy.style.zIndex = 2 + Math.round(w.elapsed); // the closest to the kick in front
-    guy.style.setProperty("--open", s.paused ? .28 : 1 - .6 * Math.min(1, w.elapsed / w.interval));
-    if (acted && w.elapsed < 5 && !still.matches && !s.disconnected) {
-      guy.style.transition = "none";
-      const back = before - guy.offsetLeft;
-      guy.animate([
-        { transform: `translate(${back}px, 0)`, easing: "ease-out" },
-        { transform: `translate(${back / 2}px, -30px)`, easing: "ease-in" },
-        { transform: "none" },
-      ], 650).onfinish = () => { guy.style.transition = ""; };
-    }
-  });
+  };
+  const act = (action) => ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } });
+
+  useEffect(() => {
+    let timer;
+    const poll = async () => {
+      await ask("/api/state", { cache: "no-store" });
+      timer = setTimeout(poll, 1000);
+    };
+    poll();
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    const timer = notice && setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  useEffect(() => {
+    if (!acting || !s) return;
+    if (s.nudges > acting.count) setNotice("Done, Roblox got it");
+    else if (Date.now() > acting.until) setNotice("Not received, try again");
+    else return;
+    setActing(null);
+  }, [s, acting]);
+
+  const view = describe(s);
+  useEffect(() => { document.documentElement.dataset.tone = view.tone; }, [view.tone]);
+  if (s === undefined) return null; // first answer still on its way
+
+  const detail = notice ?? view.detail;
+  const nudge = () => {
+    setActing({ count: s.nudges, until: Date.now() + 4000 });
+    act("nudge");
+  };
+  const stealth = async () => {
+    const now = await act("stealth");
+    if (now) setNotice(now.stealth ? "Stealth on, acts unseen" : "Stealth off, Roblox shows");
+  };
+  const settings = async () => { if (await act("settings")) setNotice("Save, then restart RAFK"); };
+  const pause = s?.paused ? "Resume" : "Pause";
+
+  return html`<main class="app">
+    <div class="top">
+      <${Ring} view=${view} s=${s} />
+      <div class="info" role="status" title=${s ? `${s.nudges} action${s.nudges === 1 ? "" : "s"} so far` : ""}>
+        <span class="pill">${view.pill}</span>
+        <h1 class="in" key=${view.title}>${view.title}</h1>
+        <p class="in" key=${detail}>${detail}</p>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length || acting}>${acting ? "Acting…" : "Act now"}</button>
+      <${Button} icon=${s?.paused ? "play" : "pause"} label=${s?.hotkey ? `${pause} (${s.hotkey})` : pause} disabled=${!s} onClick=${() => act("pause")} />
+      ${s?.can_hide && html`<${Button} icon="ghost" label="Stealth: Roblox stays invisible while RAFK acts" role="switch"
+        aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"} onClick=${stealth} />`}
+      <${Button} icon="sliders" label="Settings" disabled=${!s} onClick=${settings} />
+      ${s && s.platform !== "windows" && html`<${Button} icon="power" label="Quit RAFK" onClick=${() => act("quit")} />`}
+    </div>
+  </main>`;
 }
 
-function render(s) {
-  const acted = state !== null && s.nudges > state.nudges;
-  state = s;
-  let [tone, title, detail] = describe(s);
-  if (notice && Date.now() < notice.until) detail = notice.text;
-  if (document.documentElement.dataset.tone !== tone) {
-    document.documentElement.dataset.tone = tone;
-    // The title bar takes the color of the sky.
-    document.querySelector("[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--sky").trim();
-  }
-  $("title").textContent = title;
-  $("title").className = /^\d/.test(title) ? "" : "word";
-  $("detail").textContent = detail;
-
-  drawGuys(s, acted);
-  const first = s.windows[0];
-  $("next").hidden = !first || s.paused || s.disconnected;
-  if (first) $("next").style.left = `calc(${START}px + (100% - ${START}px) * ${first.interval / s.kick})`;
-  $("last").style.width = `${(1 - s.force_after / s.kick) * 100}%`;
-  $("edge").hidden = s.disconnected && s.windows.length > 0;
-  const count = `${s.nudges} action${s.nudges === 1 ? "" : "s"} so far`;
-  $("scene").title = count;
-  $("scene").setAttribute("aria-label", s.windows.map((w) => `Away for ${Math.floor(w.elapsed / 60)} of 20 minutes`).concat(count).join(", "));
-
-  const label = s.paused ? "Resume" : "Pause";
-  $("pause").setAttribute("aria-label", label);
-  $("pause").title = s.hotkey ? `${label} (${s.hotkey})` : label;
-  $("pause-icon").setAttribute("d", s.paused ? PLAY : PAUSE);
-  $("stealth").setAttribute("aria-checked", String(s.stealth));
-  $("stealth").hidden = !s.can_hide;
-  $("quit").hidden = s.platform === "windows";  // the tray icon has it there
-
-  if (nudgeWait && (s.nudges > nudgeWait.count || Date.now() > nudgeWait.until)) {
-    if (s.nudges === nudgeWait.count) say("Roblox didn't take it, try again");
-    nudgeWait = null;
-  }
-  $("nudge").disabled = !s.windows.length || nudgeWait !== null;
-  $("nudge").textContent = nudgeWait ? "Acting…" : "Act now";
-}
-
-function say(text) {
-  notice = { text, until: Date.now() + 6000 };
-  $("detail").textContent = text;
-}
-
-function offline() {
-  state = null;
-  document.documentElement.dataset.tone = "idle";
-  $("title").className = "word";
-  $("title").textContent = "RAFK is closed";
-  $("detail").textContent = "Start it again to stay in game";
-  for (const guy of guys.values()) guy.remove();
-  guys.clear();
-  $("next").hidden = true;
-  for (const button of document.querySelectorAll("button")) button.disabled = true;
-}
-
-async function ask(path, options) {
-  try {
-    const answer = await fetch(path, options);
-    if (!answer.ok) return false;
-    const s = await answer.json();
-    for (const button of document.querySelectorAll("button")) button.disabled = false;
-    render(s);
-    return true;
-  } catch {
-    offline();
-    return false;
-  }
-}
-
-async function poll() {
-  await ask("/api/state", { cache: "no-store" });
-  setTimeout(poll, 1000);
-}
-
-const act = (action) => ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } });
-
-$("nudge").addEventListener("click", () => {
-  nudgeWait = { count: state.nudges, until: Date.now() + 4000 };
-  act("nudge");
-});
-$("pause").addEventListener("click", () => act("pause"));
-$("stealth").addEventListener("click", () => act("stealth"));
-$("quit").addEventListener("click", () => act("quit"));
-$("settings").addEventListener("click", async () => {
-  if (await act("settings")) say("Save, then restart RAFK to apply");
-});
-
-poll();
+render(html`<${App} />`, document.body);
 </script>
 </body>
 </html>

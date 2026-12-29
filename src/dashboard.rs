@@ -9,10 +9,11 @@ use crate::app::App;
 use crate::{config, sys};
 
 const PAGE: &[u8] = include_bytes!("../assets/dashboard.html");
+const PREACT: &[u8] = include_bytes!("../assets/preact.js");
 const ICON: &[u8] = include_bytes!("../assets/rafk.ico");
 const MAX_REQUEST: usize = 16 * 1024;
 /// Outer size of the window, in logical pixels: just fits the compact page.
-const WINDOW_SIZE: (i32, i32) = (316, 232);
+const WINDOW_SIZE: (i32, i32) = (336, 260);
 
 pub fn url(port: u16) -> String {
     format!("http://127.0.0.1:{port}/")
@@ -91,6 +92,7 @@ fn respond(request: &str, app: &App, port: u16) -> Response {
     let path = target.split('?').next().unwrap_or_default(); // ?v=N only busts the browser's favicon cache
     match (method, path) {
         ("GET", "/") => send("text/html; charset=utf-8", PAGE.to_vec()),
+        ("GET", "/preact.js") => send("text/javascript; charset=utf-8", PREACT.to_vec()),
         ("GET", "/icon.ico") => send("image/x-icon", ICON.to_vec()),
         ("GET", "/api/state") => state(),
         // A foreign website can't add this header without a CORS preflight, which is
@@ -189,6 +191,7 @@ mod tests {
         let app = App::new(Config::default());
         let port = start(&app, 0).unwrap();
         assert!(ask(port, "GET", "/").unwrap().contains("<title>RAFK</title>"));
+        assert!(ask(port, "GET", "/preact.js").unwrap().contains("htmPreact"));
         assert_eq!(running(port).unwrap()["paused"], false);
         assert!(send_action(port, "pause"));
         assert!(app.is_paused());
