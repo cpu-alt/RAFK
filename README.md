@@ -58,39 +58,38 @@ programme envoyer des touches à un autre.
 - **Anti-veille** : empêche le PC de s'endormir tant que RAFK tourne.
 - **Pause/reprise** avec **F8**.
 - **Notifications Discord** (démarrage, crash, relance, arrêt + stats).
-- Python pur, zéro dépendance.
+- **Léger** : un seul fichier de 1 à 2 Mo, rien à installer, presque aucun calcul au repos.
 
 ## Installation
 
-**Le plus simple, sur les trois systèmes**, avec [uv](https://docs.astral.sh/uv/getting-started/installation/)
-(il installe lui-même le bon Python) :
+Télécharge le fichier de ton système sur la
+[page des versions](https://github.com/cpu-alt/RAFK/releases/latest) :
 
-```bash
-uv tool install git+https://github.com/cpu-alt/RAFK.git
-rafk --open
-```
-
-**Ou depuis les sources**, avec [Python 3.11+](https://www.python.org/downloads/) :
-
-```bash
-git clone https://github.com/cpu-alt/RAFK.git
-```
-
-| Système | Pour lancer |
-| --- | --- |
-| Windows | double-clic sur `RAFK.pyw` (sans console) ou `RAFK.bat` (avec console) |
-| macOS | double-clic sur `RAFK.command` |
-| Linux | `./RAFK.sh` |
+| Système | Fichier | Pour lancer |
+| --- | --- | --- |
+| Windows 10 / 11 | `RAFK.exe` | double-clic |
+| macOS | `RAFK-macos.zip` | ouvre le zip, puis double-clic sur `RAFK` |
+| Linux (x86-64) | `RAFK-linux.tar.gz` | `tar xzf RAFK-linux.tar.gz && ./rafk` |
 
 Le tableau de bord s'ouvre tout seul. Relancer RAFK alors qu'il tourne le rouvre
 simplement. Pour arrêter : « Quit RAFK » (dans le menu de l'icône sous Windows, sur
-le tableau de bord ailleurs) ou Ctrl+C dans le terminal.
+le tableau de bord ailleurs) ou `rafk --quit`.
+
+RAFK n'est pas signé, donc Windows et macOS peuvent avertir au premier lancement :
+
+- **Windows** (« Windows a protégé votre ordinateur ») : *Informations complémentaires*, puis
+  *Exécuter quand même*. Si le Contrôle intelligent des applications est actif, il bloque RAFK
+  sans proposer ce choix.
+- **macOS** : *Réglages Système > Confidentialité et sécurité*, puis *Ouvrir quand même*.
+
+Tu préfères le compiler toi-même ? Avec [Rust](https://rustup.rs) :
+`cargo install --git https://github.com/cpu-alt/RAFK.git`
 
 ### macOS
 
 macOS demande une permission pour envoyer des touches : **Réglages Système >
-Confidentialité et sécurité > Accessibilité**, active **Terminal** (ou l'application
-d'où tu lances RAFK), puis relance RAFK.
+Confidentialité et sécurité > Accessibilité**, active **Terminal** (c'est lui qui fait
+tourner RAFK), puis relance RAFK.
 
 ### Linux
 
@@ -113,24 +112,26 @@ echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"' | sudo tee /etc/udev/
 
 ## Utilisation
 
-Avec `uv`, la commande est `rafk` ; depuis les sources, `python -m rafk` (`python3` sur
-macOS et Linux).
+Dans un terminal, `rafk` désigne le fichier téléchargé (`.\RAFK.exe` sous Windows, `./RAFK`
+sur macOS, `./rafk` sous Linux).
 
 | Commande | Effet |
 | --- | --- |
-| `rafk` | anti-AFK sur les fenêtres Roblox ouvertes |
+| `rafk` | anti-AFK sur les fenêtres Roblox ouvertes, et ouvre le tableau de bord |
 | `rafk --place 920587237` | lance ce jeu, garde-le actif, relance si besoin |
 | `rafk --list` | diagnostic : fenêtres Roblox détectées, réglages manquants |
 | `rafk --once` | une seule action puis quitte (test) |
 | `rafk -c autre.toml` | autre fichier de config |
 | `rafk --pause` | met en pause / reprend le RAFK qui tourne |
-| `rafk --open` | ouvre aussi le tableau de bord au démarrage |
+| `rafk --quit` | arrête le RAFK qui tourne |
+| `rafk --open` | avec d'autres options : ouvre aussi le tableau de bord |
 
 L'ID du jeu est le nombre dans l'URL : `roblox.com/games/`**`920587237`**`/...`
 
 Toutes les options sont commentées dans [`config.example.toml`](config.example.toml). RAFK
 lit `config.toml` dans le dossier courant, sinon dans le sien : `%LOCALAPPDATA%\RAFK`
 (Windows), `~/Library/Application Support/RAFK` (macOS) ou `~/.local/share/rafk` (Linux).
+Son journal, `rafk.log`, est dans ce même dossier.
 
 ## Dépannage
 
@@ -146,13 +147,13 @@ lit `config.toml` dans le dossier courant, sinon dans le sien : `%LOCALAPPDATA%\
 ## Développement
 
 ```bash
-python -m unittest discover -s tests -v
-python tests/live.py    # vraies fenêtres, vraies touches : prend le focus ~30 s
+cargo test
+cargo run --example live    # vraies fenêtres, vraies touches : prend le focus ~30 s (demande Python)
 ```
 
 La CI lance les deux sur Windows, macOS, X11, Sway, GNOME et KDE, avec une fausse
-fenêtre Roblox. Un système = un module (`winapi.py`, `macapi.py`, `linuxapi.py`), choisi
-par `system.py`.
+fenêtre Roblox, et fabrique les fichiers à télécharger. Un système = un module
+(`windows.rs`, `mac.rs`, `linux.rs`), choisi dans `lib.rs`.
 
 ## Avertissement
 

@@ -51,20 +51,31 @@ fn answer(mut stream: TcpStream, app: &App, port: u16) -> io::Result<()> {
         }
         request.extend_from_slice(&chunk[..n]);
     }
-    let (code, kind, body) = respond(&String::from_utf8_lossy(&request), app, port);
+    let Response { code, kind, body, quit } = respond(&String::from_utf8_lossy(&request), app, port);
     write!(
         stream,
         "HTTP/1.1 {code}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     )?;
-    stream.write_all(&body)
+    stream.write_all(&body)?;
+    drop(stream);
+    if quit {
+        app.stop(); // only now: the program can be gone before this thread's next line
+    }
+    Ok(())
 }
 
-type Response = (&'static str, &'static str, Vec<u8>);
+struct Response {
+    code: &'static str,
+    kind: &'static str,
+    body: Vec<u8>,
+    quit: bool,
+}
 
 fn respond(request: &str, app: &App, port: u16) -> Response {
-    let refuse = |code| (code, "text/plain", Vec::new());
-    let state = || ("200 OK", "application/json", app.snapshot().to_string().into_bytes());
+    let refuse = |code| Response { code, kind: "text/plain", body: Vec::new(), quit: false };
+    let send = |kind, body| Response { code: "200 OK", kind, body, quit: false };
+    let state = || send("application/json", app.snapshot().to_string().into_bytes());
     let mut lines = request.split("\r\n");
     let mut first = lines.next().unwrap_or_default().split(' ');
     let (method, target) = (first.next().unwrap_or_default(), first.next().unwrap_or_default());
@@ -79,8 +90,8 @@ fn respond(request: &str, app: &App, port: u16) -> Response {
     }
     let path = target.split('?').next().unwrap_or_default(); // ?v=N only busts the browser's favicon cache
     match (method, path) {
-        ("GET", "/") => ("200 OK", "text/html; charset=utf-8", PAGE.to_vec()),
-        ("GET", "/icon.ico") => ("200 OK", "image/x-icon", ICON.to_vec()),
+        ("GET", "/") => send("text/html; charset=utf-8", PAGE.to_vec()),
+        ("GET", "/icon.ico") => send("image/x-icon", ICON.to_vec()),
         ("GET", "/api/state") => state(),
         // A foreign website can't add this header without a CORS preflight, which is
         // never answered here, so it can't pause or quit RAFK.
@@ -90,7 +101,7 @@ fn respond(request: &str, app: &App, port: u16) -> Response {
                 "/api/pause" => app.toggle_pause(),
                 "/api/nudge" => app.request_nudge(),
                 "/api/stealth" => app.toggle_stealth(),
-                "/api/quit" => app.stop(),
+                "/api/quit" => return Response { quit: true, ..state() },
                 _ => return refuse("404 Not Found"),
             }
             state()
@@ -167,9 +178,9 @@ mod tests {
     use super::*;
     use crate::config::Config;
 
-    fn call(app: &App, request: &str) -> (&'static str, String) {
-        let (code, _, body) = respond(&format!("{request}\r\n\r\n"), app, 8765);
-        (&code[..3], String::from_utf8_lossy(&body).into_owned())
+    fn call(app: &App, request: &str) -> (&'static str, bool) {
+        let response = respond(&format!("{request}\r\n\r\n"), app, 8765);
+        (&response.code[..3], response.quit)
     }
 
     #[test]
@@ -181,20 +192,28 @@ mod tests {
         assert!(send_action(port, "pause"));
         assert!(app.is_paused());
         assert!(!send_action(port, "nope"));
-        assert_eq!(call(&app, "GET /icon.ico?v=2 HTTP/1.1\r\nhost: localhost:8765").0, "200");
+        assert!(!app.is_stopping());
+        assert!(send_action(port, "quit"), "answers before it stops");
+        for _ in 0..100 {
+            if app.is_stopping() {
+                break;
+            }
+            crate::sleep(0.05);
+        }
+        assert!(app.is_stopping());
+        assert_eq!(call(&app, "GET /icon.ico?v=2 HTTP/1.1\r\nhost: localhost:8765"), ("200", false));
     }
 
     #[test]
     fn a_foreign_website_gets_nothing() {
         let app = App::new(Config::default());
-        assert_eq!(call(&app, "GET /api/state HTTP/1.1\r\nHost: evil.example").0, "403");
-        assert_eq!(call(&app, "GET /api/state HTTP/1.1").0, "403");
-        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765").0, "403");
+        let refused = ("403", false);
+        assert_eq!(call(&app, "GET /api/state HTTP/1.1\r\nHost: evil.example"), refused);
+        assert_eq!(call(&app, "GET /api/state HTTP/1.1"), refused);
+        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765"), refused);
         // Not a header: it comes after the empty line.
-        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n\r\nX-RAFK: 1").0, "403");
-        assert!(!app.is_stopping());
-        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765\r\nx-rafk: 1").0, "200");
-        assert!(app.is_stopping());
+        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765\r\n\r\nX-RAFK: 1"), refused);
+        assert_eq!(call(&app, "POST /api/quit HTTP/1.1\r\nHost: 127.0.0.1:8765\r\nx-rafk: 1"), ("200", true));
     }
 
     #[test]
