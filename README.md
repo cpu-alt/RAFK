@@ -141,8 +141,9 @@ Son journal, `rafk.log`, est dans ce même dossier.
 ## Dépannage
 
 - **« Aucune fenêtre Roblox trouvée » alors que Roblox tourne** : lance
-  `rafk --list`, il dit ce qui manque. Si tu vois « Roblox tourne SANS fenêtre de jeu »,
-  un lancement est resté bloqué : ferme-le dans le Gestionnaire des tâches
+  `rafk --list`, il dit ce qui manque. « Roblox sans fenêtre de jeu » est
+  normal après avoir quitté un jeu : Roblox reste près de l'horloge. Si ton jeu devait
+  s'ouvrir, le lancement est bloqué : ferme Roblox dans le Gestionnaire des tâches
   (RAFK le fait tout seul en mode `--place`).
 - **Le raccourci F8 ne marche pas** : une autre appli l'utilise, change
   `pause_hotkey`. Sur Mac, F8 s'obtient souvent avec fn+F8. Sous Wayland, aucune

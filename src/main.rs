@@ -79,7 +79,7 @@ fn list_windows(cfg: &Config) -> u8 {
         println!("✔ fenêtre {}  pid {}  {:?}", w.id, w.pid, w.title);
     }
     for pid in &ghosts {
-        println!("✘ pid {pid} : Roblox tourne SANS fenêtre de jeu (lancement bloqué ?)");
+        println!("✘ pid {pid} : Roblox sans fenêtre de jeu (réduit près de l'horloge, ou lancement bloqué)");
     }
     if windows.is_empty() && ghosts.is_empty() {
         println!("Roblox n'est pas lancé.");
