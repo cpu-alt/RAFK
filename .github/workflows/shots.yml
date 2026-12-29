@@ -1,0 +1,36 @@
+name: shots
+on:
+  push:
+    branches: [claude/rust]
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: cargo build --locked --release
+      - shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public class W { [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowW(string c, string t); [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); }'
+          function Save-Shot($name) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\shot-$name.png") }
+          Copy-Item target\release\rafk.exe RAFK.exe
+          Start-Process .\RAFK.exe
+          Start-Sleep 20
+          Save-Shot 1-dashboard
+          $tray = [W]::FindWindowW("RAFKTray", "RAFK"); "tray window: $tray"
+          [W]::SetCursorPos(500, 400)
+          [void][W]::PostMessageW($tray, 0x8001, [IntPtr]::Zero, [IntPtr]0x205)
+          Start-Sleep 2
+          Save-Shot 2-menu
+          Start-Process cmd -ArgumentList '/k', '.\RAFK.exe --list & .\RAFK.exe --version'
+          Start-Sleep 4
+          Save-Shot 3-terminal
+          .\RAFK.exe --quit; Start-Sleep 3
+          "still running: $(@(Get-Process RAFK -ErrorAction SilentlyContinue).Count)"
+          Set-Content config.toml 'nope = 1'
+          Start-Process .\RAFK.exe; Start-Sleep 3
+          Save-Shot 4-error
+          Get-Content "$env:LOCALAPPDATA\RAFK\rafk.log" -Encoding UTF8
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shot-*.png }
