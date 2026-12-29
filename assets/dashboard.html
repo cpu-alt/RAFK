@@ -36,9 +36,12 @@
   .app {
     position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto; padding: 16px;
     display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .app::after { /* the dial's light, wider than the panel for a browser tab */
+    content: ""; position: absolute; inset: -260px; z-index: -2; pointer-events: none;
     background:
-      radial-gradient(circle 120px at 84px 84px, color-mix(in srgb, var(--a) 26%, transparent), transparent),
-      radial-gradient(ellipse 300px 200px at 60px 40px, color-mix(in srgb, var(--a) 16%, transparent), transparent);
+      radial-gradient(circle 120px at 344px 344px, color-mix(in srgb, var(--a) 26%, transparent), transparent),
+      radial-gradient(ellipse 300px 200px at 320px 300px, color-mix(in srgb, var(--a) 16%, transparent), transparent);
   }
   .app::before { /* a fine grid that dissolves away from the dial */
     content: ""; position: absolute; inset: 0; z-index: -1;
