@@ -34,7 +34,8 @@
   svg { display: block; }
 
   .app {
-    position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto;
+    position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto; padding: 16px;
+    display: flex; flex-direction: column; justify-content: space-between;
   }
   .app::after { /* the dial's light, wider than the panel for a browser tab */
     content: ""; position: absolute; inset: -260px; z-index: -2; pointer-events: none;
@@ -47,13 +48,12 @@
     background: radial-gradient(circle, rgb(255 255 255 / .16) .6px, transparent 1px) 4px 4px / 12px 12px;
     mask: radial-gradient(ellipse 250px 190px at 100% 0, #000, transparent);
   }
-  .page {
-    position: absolute; inset: 0; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
-    transition: translate .5s var(--smooth), scale .5s var(--smooth), opacity .3s, visibility .5s;
-  }
-  .page[inert] { opacity: 0; visibility: hidden; }
-  .home[inert] { translate: -28px; scale: .96; }
-  .settings[inert] { translate: 40px; }
+  /* Home and settings lie on each other; only the button that switches them never moves. */
+  .stack { display: grid; }
+  .stack > * { grid-area: 1 / 1; min-width: 0; transition: translate .35s var(--smooth), scale .35s var(--smooth), opacity .2s .07s; }
+  .stack > [inert] { opacity: 0; visibility: hidden; transition: translate .35s, scale .35s, opacity .09s, visibility 0s .09s; } /* gone before the other shows */
+  .home[inert] { translate: -20px; scale: .97; }
+  .settings[inert] { translate: 20px; }
   .top { display: flex; gap: 18px; }
 
   .dial { position: relative; flex: none; width: 136px; height: 136px; }
@@ -98,7 +98,8 @@
   dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
   kbd { font: inherit; font-size: 12px; padding: 1px 7px 2px; border-radius: 6px; background: rgb(255 255 255 / .1); box-shadow: inset 0 -1px 0 rgb(255 255 255 / .14); }
 
-  .bar { display: flex; gap: 8px; }
+  .bar, .bar .home { display: flex; gap: 8px; }
+  .bar .stack { flex: 1; }
   .btn {
     --face: #12151e; --rim: rgb(255 255 255 / .09);
     position: relative; height: 44px; width: 44px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -132,23 +133,19 @@
   .icon.solid path { transition: d .45s var(--smooth); }
   .glyph .icon { width: 40px; height: 40px; stroke-width: 1.5; }
 
-  .settings { justify-content: flex-start; gap: 8px; }
-  .settings header { display: flex; align-items: center; gap: 10px; }
-  .back { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; color: var(--muted); background: none; transition: background .2s, color .2s, translate .3s var(--smooth); }
-  .back:hover { background: rgb(255 255 255 / .08); color: var(--text); translate: -2px; }
-  .tabs { position: relative; flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 11px; background: rgb(255 255 255 / .055); }
+  .tabs { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 13px; background: rgb(255 255 255 / .055); }
   .tabs::before {
-    content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 8px;
+    content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 10px;
     background: rgb(255 255 255 / .12); box-shadow: 0 1px 4px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .08);
     translate: calc(100% * var(--tab)); transition: translate .45s var(--smooth);
   }
-  .tabs button { position: relative; height: 26px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; transition: color .2s; }
+  .tabs button { position: relative; border-radius: 10px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; transition: color .2s; }
   .tabs button:hover, .tabs [aria-selected="true"] { color: var(--text); }
   .rows { display: flex; flex-direction: column; }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 50px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 46px; }
   .row + .row { border-top: 1px solid rgb(255 255 255 / .07); }
   .row > span:first-child { flex: none; }
-  .error { position: absolute; left: 16px; right: 16px; bottom: 12px; padding: 7px 12px; border-radius: 10px; background: #4a1826; color: #ffc2b8; font-size: 12.5px; text-align: center; }
+  .error { display: grid; place-items: center; z-index: 1; pointer-events: none; border-radius: 13px; background: #4a1826; color: #ffc2b8; font-size: 12.5px; text-align: center; }
 
   .switch { position: relative; width: 42px; height: 24px; flex: none; border-radius: 12px; background: rgb(255 255 255 / .14); transition: background .3s, opacity .3s; }
   .switch::after {
@@ -200,7 +197,6 @@ const { html, render, useState, useEffect, useRef } = htmPreact;
 
 const ICONS = {
   bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6z",
-  back: "M14.5 6l-6 6 6 6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   cross: "M7 7l10 10M17 7L7 17",
   spin: "M12 4a8 8 0 1 0 8 8",
@@ -347,8 +343,7 @@ function gameId(text) {
   return Number(id) > 0 ? Number(id) : undefined;
 }
 
-function Settings({ s, open, error, save, fail, onClose, onFile }) {
-  const [tab, setTab] = useState(0);
+function Settings({ s, open, tab, save, fail, onClose, onFile }) {
   const now = s.settings;
   const toggle = (name) => {
     const actions = now.actions.includes(name) ? now.actions.filter((a) => a !== name) : [...now.actions, name];
@@ -377,14 +372,8 @@ function Settings({ s, open, error, save, fail, onClose, onFile }) {
       <${Setting} name="Keep PC awake"><${Switch} label="Keep PC awake" on=${now.prevent_sleep} onClick=${() => save({ prevent_sleep: !now.prevent_sleep })} /><//>
       <${Setting} name="Advanced"><button class="text" type="button" onClick=${onFile}>Open file</button><//>`,
   ];
-  return html`<section class="page settings" inert=${!open} aria-label="Settings">
-    <header>
-      <button class="back" type="button" aria-label="Back" onClick=${onClose}><${Icon} name="back" /></button>
-      <div class="tabs" role="tablist" style=${{ "--tab": tab }}>${TABS.map((name, i) => html`<button type="button" role="tab" key=${name}
-        aria-selected=${String(i === tab)} onClick=${() => setTab(i)}>${name}</button>`)}</div>
-    </header>
+  return html`<section class="settings" inert=${!open} aria-label="Settings">
     <div class="rows in" role="tabpanel" aria-label=${TABS[tab]} key=${tab}>${pages[tab]}</div>
-    ${error && html`<div class="error in" role="alert">${error}</div>`}
   </section>`;
 }
 
@@ -402,7 +391,8 @@ for (const event of ["load", "resize"]) addEventListener(event, () => { clearTim
 
 function App() {
   const [s, setState] = useState(undefined);
-  const [open, setOpen] = useState(false);
+  const [asked, setOpen] = useState(false);
+  const [tab, setTab] = useState(0);
   const [error, setError] = useState(null);
   const [main, setMain] = useState("ready");
   const clicks = useRef({ last: 0, pending: 0 });
@@ -477,30 +467,41 @@ function App() {
     act("nudge");
   };
   const fact = view.fact;
+  const open = asked && s !== null; // nothing to set once RAFK is gone
   const [icon, label] = MAIN[main];
 
-  return html`<main class="app"><section class="page home" inert=${open && s !== null} aria-label="RAFK">
-    <div class="top">
-      <${Dial} view=${view} s=${s} />
-      <div class="info">
-        <h1 role="status"><span class="in" key=${view.title}>${view.title}</span></h1>
-        ${s && html`<dl>
-          ${fact && html`<${Row} key=${fact[0]} name=${fact[0]}>${fact[1]}<//>`}
-          <${Row} key="uptime" name="Uptime">${duration(s.uptime)}<//>
-          <${Row} key="actions" name="Actions">${s.nudges}<//>
-        </dl>`}
-      </div>
+  return html`<main class="app">
+    <div class="stack">
+      <section class="home top" inert=${open} aria-label="RAFK">
+        <${Dial} view=${view} s=${s} />
+        <div class="info">
+          <h1 role="status"><span class="in" key=${view.title}>${view.title}</span></h1>
+          ${s && html`<dl>
+            ${fact && html`<${Row} key=${fact[0]} name=${fact[0]}>${fact[1]}<//>`}
+            <${Row} key="uptime" name="Uptime">${duration(s.uptime)}<//>
+            <${Row} key="actions" name="Actions">${s.nudges}<//>
+          </dl>`}
+        </div>
+      </section>
+      ${s && html`<${Settings} s=${s} open=${open} tab=${tab} save=${save} fail=${setError} onClose=${() => setOpen(false)} onFile=${() => act("file")} />`}
     </div>
     <div class="bar">
-      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length} aria-busy=${String(main === "busy")}>
-        <span class="in" key=${icon}><${Icon} name=${icon} /></span>${label}</button>
-      <${Button} label=${s?.paused ? "Resume" : "Pause"} disabled=${!s} onClick=${() => act("pause", (old) => ({ ...old, paused: !old.paused }))}><${PauseIcon} play=${s?.paused} /><//>
-      ${s?.can_hide && html`<${Button} label="Stealth" role="switch" aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"}
-        onClick=${() => save({ stealth: !s.stealth })}><${Icon} name="ghost" /><//>`}
-      <${Button} label="Settings" disabled=${!s} onClick=${() => setOpen(true)}><${Icon} name="sliders" /><//>
+      <div class="stack">
+        <div class="home" inert=${open}>
+          <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length} aria-busy=${String(main === "busy")}>
+            <span class="in" key=${icon}><${Icon} name=${icon} /></span>${label}</button>
+          <${Button} label=${s?.paused ? "Resume" : "Pause"} disabled=${!s} onClick=${() => act("pause", (old) => ({ ...old, paused: !old.paused }))}><${PauseIcon} play=${s?.paused} /><//>
+          ${s?.can_hide && html`<${Button} label="Stealth" role="switch" aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"}
+            onClick=${() => save({ stealth: !s.stealth })}><${Icon} name="ghost" /><//>`}
+        </div>
+        <div class="settings tabs" role="tablist" inert=${!open} style=${{ "--tab": tab }}>${TABS.map((name, i) => html`<button type="button" role="tab" key=${name}
+          aria-selected=${String(i === tab)} onClick=${() => setTab(i)}>${name}</button>`)}</div>
+        ${open && error && html`<div class="error in" role="alert">${error}</div>`}
+      </div>
+      <${Button} label="Settings" data-tip=${open ? undefined : "Settings"} aria-expanded=${String(open)} class=${open ? "btn on" : "btn"} disabled=${!s} onClick=${() => setOpen(!open)}>
+        <span class="in" key=${open}><${Icon} name=${open ? "cross" : "sliders"} /></span><//>
       ${s && s.platform !== "windows" && html`<${Button} label="Quit" onClick=${() => act("quit")}><${Icon} name="power" /><//>`}
-    </div></section>
-    ${s && html`<${Settings} s=${s} open=${open} error=${error} save=${save} fail=${setError} onClose=${() => setOpen(false)} onFile=${() => act("file")} />`}
+    </div>
   </main>`;
 }
 
