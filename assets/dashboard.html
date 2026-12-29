@@ -4,23 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0d13">
+<meta name="theme-color" content="#090b11">
 <meta name="google" content="notranslate">
 <title>RAFK</title>
 <link rel="icon" href="/icon.ico?v=2">
 <style>
-  /* Registered so that they fade: one change of tone recolors the whole panel smoothly. */
-  @property --a { syntax: "<color>"; inherits: true; initial-value: #78839a; }
-  @property --b { syntax: "<color>"; inherits: true; initial-value: #a9b3c7; }
+  /* Registered so that they animate: tones fade into each other, the dial glides. */
+  @property --a { syntax: "<color>"; inherits: true; initial-value: #6f7b93; }
+  @property --b { syntax: "<color>"; inherits: true; initial-value: #b4bed2; }
+  @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+  @property --turn { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
   :root {
-    --a: #78839a; --b: #a9b3c7; --text: #f3f5fa; --muted: #98a1b3; --line: rgb(255 255 255 / .08);
+    --text: #f4f6fb; --muted: #98a2b6; --line: rgb(255 255 255 / .09); --x: -200px; --y: -200px;
     --smooth: cubic-bezier(.22, 1, .36, 1);
     --spring: linear(0, .32 9%, .82 20%, 1.04 30%, 1.07 37%, 1.03 50%, .995 66%, 1);
-    height: 100%; background: #0b0d13; transition: --a .7s, --b .7s;
+    --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    /* 100 ticks, one every 12 seconds */
+    --ticks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 136 136'%3E%3Ccircle cx='68' cy='68' r='61.5' fill='none' stroke='%23000' stroke-width='9' pathLength='100' stroke-dasharray='.4 .6' stroke-dashoffset='.2' transform='rotate(-90 68 68)'/%3E%3C/svg%3E");
+    height: 100%; background: #090b11; transition: --a .8s, --b .8s;
   }
-  :root[data-tone="active"] { --a: #3d7bff; --b: #4fe0ff; }
-  :root[data-tone="paused"] { --a: #f08a24; --b: #ffd166; }
-  :root[data-tone="error"] { --a: #f0445e; --b: #ff9a8b; }
+  :root[data-tone="active"] { --a: #3a6cff; --b: #56e4ff; }
+  :root[data-tone="paused"] { --a: #ec7f1c; --b: #ffd36b; }
+  :root[data-tone="error"] { --a: #ec3a5a; --b: #ff9d8e; }
 
   * { box-sizing: border-box; }
   body { height: 100%; margin: 0; color: var(--text); overflow: hidden; user-select: none; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
@@ -29,59 +34,93 @@
   svg { display: block; }
 
   .app {
-    height: 100%; max-width: 380px; max-height: 260px; margin: 0 auto; padding: 14px 16px 16px;
+    position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto; padding: 16px;
     display: flex; flex-direction: column; justify-content: space-between;
-    background: radial-gradient(circle 190px at 80px 76px, color-mix(in srgb, var(--a) 24%, transparent), transparent);
+    background:
+      radial-gradient(circle 120px at 84px 84px, color-mix(in srgb, var(--a) 26%, transparent), transparent),
+      radial-gradient(ellipse 300px 200px at 60px 40px, color-mix(in srgb, var(--a) 16%, transparent), transparent);
   }
-  .top { display: flex; align-items: center; gap: 18px; }
+  .app::before { /* a fine grid that dissolves away from the dial */
+    content: ""; position: absolute; inset: 0; z-index: -1;
+    background: radial-gradient(circle, rgb(255 255 255 / .16) .6px, transparent 1px) 4px 4px / 12px 12px;
+    mask: radial-gradient(ellipse 250px 190px at 100% 0, #000, transparent);
+  }
+  .top { display: flex; gap: 18px; }
 
-  .ring { position: relative; flex: none; width: 128px; height: 128px; }
-  .ring svg.dial { transform: rotate(-90deg); overflow: visible; }
-  .dial circle { fill: none; stroke-width: 7; }
-  .track { stroke: var(--line); }
-  .danger { stroke: rgb(240 68 94 / .55); }
-  .arc { stroke: url(#tone); stroke-linecap: round; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--a) 65%, transparent)); transition: stroke-dashoffset 1.05s linear, opacity .4s; }
-  .arc.back { transition: stroke-dashoffset 1.1s var(--smooth), opacity .4s; }
-  .scan { transform-origin: 50% 50%; animation: scan 2.6s linear infinite; }
-  @keyframes scan { to { transform: rotate(360deg); } }
-  .dial .mark { fill: #fff; }
-  .pulse { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--b); animation: pulse .9s var(--smooth) forwards; pointer-events: none; }
-  @keyframes pulse { from { opacity: .9; } to { transform: scale(1.35); opacity: 0; } }
-  .center { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; }
-  .center small { color: var(--muted); font-size: 11px; line-height: 1.2; margin-top: 1px; }
-  .center .glyph { color: var(--b); }
+  .dial { position: relative; flex: none; width: 136px; height: 136px; }
+  .dial.glide { transition: --p .95s var(--smooth); }
+  .dial > * { position: absolute; inset: 0; border-radius: 50%; }
+  .ticks { mask: var(--ticks) center / 100%; }
+  .base { background: conic-gradient(rgb(255 255 255 / .16) var(--last), rgb(255 70 100 / .75) 0); }
+  .lit, .halo i {
+    background: conic-gradient(from var(--turn), color-mix(in srgb, var(--a) 55%, transparent), var(--a) calc(var(--p) * 180deg), var(--b) calc(var(--p) * 360deg), transparent 0);
+    transition: opacity .6s; opacity: var(--power, 1);
+  }
+  .halo { filter: blur(7px); }
+  .halo i { display: block; height: 100%; border-radius: 50%; mask: radial-gradient(circle, transparent 55px, #000 57px 66px, transparent 68px); opacity: calc(var(--power, 1) * .6); }
+  .scan { animation: turn 2.8s linear infinite; }
+  @keyframes turn { to { --turn: 360deg; } }
+  .flash { background: #fff; animation: flash 1.1s ease-out forwards; }
+  @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+  .wave { border: 1.5px solid var(--b); animation: wave 1.1s var(--smooth) forwards; pointer-events: none; }
+  @keyframes wave { from { opacity: .9; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
+  .mark { transition: rotate .8s var(--smooth); } /* where it acts next */
+  .mark::before { content: ""; position: absolute; left: 50%; top: -1px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgb(255 255 255 / .6); }
+  .dial .center {
+    inset: 17px; display: grid; place-content: center; justify-items: center;
+    background: radial-gradient(circle at 50% 0, rgb(255 255 255 / .075), transparent 70%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06), inset 0 1px 0 rgb(255 255 255 / .08);
+  }
+  .center small { color: var(--muted); font-size: 11px; line-height: 1.2; }
+  .glyph { color: var(--b); filter: drop-shadow(0 0 9px color-mix(in srgb, var(--a) 80%, transparent)); }
 
-  .time { display: flex; font: 600 31px/36px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-  .digit { height: 36px; overflow: hidden; }
-  .digit span { display: block; transition: transform .55s var(--smooth); }
-  .digit i { display: block; font-style: normal; height: 36px; }
+  .time { display: flex; font: 600 32px/37px var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+  .digit { height: 37px; overflow: hidden; mask: linear-gradient(transparent, #000 18% 82%, transparent); }
+  .digit span { display: block; transition: transform .6s var(--smooth); }
+  .digit i { display: block; font-style: normal; height: 37px; }
 
-  .info { min-width: 0; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; color: var(--b); font-size: 12px; font-weight: 600; }
-  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); box-shadow: 0 0 8px var(--a); }
-  h1 { margin: 5px 0 3px; font: 600 17px/1.25 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+  .info { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; color: var(--b); font-size: 12px; font-weight: 600; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); box-shadow: 0 0 9px 1px var(--a); }
+  h1 { margin: 5px 0 2px; font: 600 18px/1.25 var(--display); letter-spacing: -.015em; }
   p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .in { animation: in .45s var(--smooth); }
-  @keyframes in { from { opacity: 0; filter: blur(4px); transform: translateY(5px); } }
+  .in { animation: in .5s var(--smooth); }
+  @keyframes in { from { opacity: 0; filter: blur(5px); transform: translateY(6px); } }
+  dl { display: flex; gap: 20px; margin: 0; }
+  dl div { display: flex; flex-direction: column-reverse; }
+  dt { color: var(--muted); font-size: 11px; line-height: 1.3; }
+  dd { margin: 0; font: 600 14px/1.3 var(--display); font-variant-numeric: tabular-nums; }
 
   .bar { display: flex; gap: 8px; }
   .btn {
-    height: 42px; width: 42px; flex: none; display: grid; place-items: center; border-radius: 13px; color: var(--muted);
-    background: rgb(255 255 255 / .055); box-shadow: inset 0 0 0 1px var(--line);
-    transition: transform .45s var(--spring), background .2s, color .2s, opacity .3s;
+    --face: #12151e; --rim: rgb(255 255 255 / .09);
+    position: relative; height: 44px; width: 44px; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid transparent; border-radius: 14px; color: var(--muted);
+    /* The rim catches a light that follows the mouse across the whole panel. */
+    background:
+      linear-gradient(var(--face), var(--face)) padding-box,
+      radial-gradient(circle 110px at var(--x) var(--y), color-mix(in srgb, var(--b) 85%, transparent), transparent) fixed border-box,
+      linear-gradient(var(--rim), var(--rim)) border-box, linear-gradient(#090b11, #090b11) border-box;
+    transition: scale .5s var(--spring), color .25s, opacity .3s;
   }
-  .btn:hover { background: rgb(255 255 255 / .1); color: var(--text); }
-  .btn:active { transform: scale(.93); transition-duration: .1s; }
-  .btn:disabled { opacity: .4; pointer-events: none; }
-  .btn.on { color: var(--b); background: color-mix(in srgb, var(--a) 20%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 45%, transparent); }
-  [data-tone="error"] .btn.on { color: var(--text); background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
-  .btn.main { flex: 1; width: auto; color: #0b0d13; background: #f3f5fa; box-shadow: none; font-weight: 600; font-size: 14px; }
-  .btn.main:hover { background: #fff; }
-  .btn.main:disabled { background: rgb(255 255 255 / .1); color: var(--text); }
+  .btn:hover { --face: #1a1e2a; color: var(--text); }
+  .btn:active { scale: .94; transition-duration: .1s; }
+  .btn:disabled { opacity: .45; pointer-events: none; }
+  .btn.on { color: var(--b); --face: color-mix(in srgb, var(--a) 20%, #10131b); }
+  .btn.main { flex: 1; color: var(--text); font-weight: 600; font-size: 14px; --face: color-mix(in srgb, var(--a) 26%, #10131b); --rim: color-mix(in srgb, var(--a) 60%, transparent); }
+  .btn.main:hover { --face: color-mix(in srgb, var(--a) 42%, #10131b); }
+  .btn.main .icon { color: var(--b); fill: currentColor; }
+  .btn[data-tip]::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: 0; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
+    background: #232836; color: var(--text); font-size: 11.5px; box-shadow: 0 6px 18px rgb(0 0 0 / .45); pointer-events: none;
+    opacity: 0; translate: 0 5px; transition: opacity .18s, translate .3s var(--smooth);
+  }
+  .btn[data-tip]:hover::after, .btn[data-tip]:focus-visible::after { opacity: 1; translate: 0; transition-delay: .25s; }
   .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .glyph .icon { width: 42px; height: 42px; stroke-width: 1.4; }
+  .icon.solid { fill: currentColor; stroke-width: 1; }
+  .icon.solid path { transition: d .45s var(--smooth); }
+  .glyph .icon { width: 40px; height: 40px; stroke-width: 1.5; }
 
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .pulse { display: none; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .wave, .flash { display: none; } }
 </style>
 </head>
 <body>
@@ -90,8 +129,7 @@
 const { html, render, useState, useEffect, useRef } = htmPreact;
 
 const ICONS = {
-  pause: "M8 5v14M16 5v14",
-  play: "M7 4.5v15l12-7.5z",
+  bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6z",
   ghost: "M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2zM9.5 11v.01M14.5 11v.01",
   sliders: "M4 8h8M18 8h2M4 16h2M12 16h8M15 5.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 13.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   power: "M12 3.500v8M6.8 7a7.5 7.5 0 1 0 10.4 0",
@@ -99,6 +137,12 @@ const ICONS = {
   alert: "M12 8v5M12 16.500v.01M12 3.500a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z",
 };
 const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
+
+// Same number of points, so that one melts into the other.
+const PAUSE = ["M7 5L10.5 5L10.5 19L7 19Z", "M13.5 5L17 5L17 19L13.5 19Z"];
+const PLAY = ["M7 4.5L13 8.25L13 15.75L7 19.5Z", "M13 8.25L19 12L19 12L13 15.75Z"];
+const PauseIcon = ({ play }) => html`<svg class="icon solid" viewBox="0 0 24 24" aria-hidden="true">
+  ${(play ? PLAY : PAUSE).map((d) => html`<path d=${d} style=${`d: path("${d}")`} />`)}</svg>`;
 
 /** What to show. The window closest to the kick decides. */
 function describe(s) {
@@ -118,7 +162,7 @@ function describe(s) {
   return { ...active, title: "You're busy", detail: "Acts when you step away", left: s.force_after - w.elapsed, caption: "at the latest" };
 }
 
-const Digit = ({ value }) => html`<div class="digit"><span style=${{ transform: `translateY(${-36 * value}px)` }}>
+const Digit = ({ value }) => html`<div class="digit"><span style=${{ transform: `translateY(${-37 * value}px)` }}>
   ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => html`<i>${n}</i>`)}</span></div>`;
 
 function Time({ seconds }) {
@@ -129,42 +173,48 @@ function Time({ seconds }) {
     <${Digit} key="tens" value=${Math.floor(s / 10) % 6} /><${Digit} key="ones" value=${s % 10} /></div>`;
 }
 
-const R = 57;
-const LENGTH = 2 * Math.PI * R;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** The full circle is the 20 minutes Roblox gives you. */
-function Ring({ view, s }) {
-  const w = view.w;
-  const done = w && view.tone === "active" ? Math.min(1, w.elapsed / s.kick) : 0;
-  const before = useRef(0);
-  const back = done < before.current;
+/** The full turn is the 20 minutes Roblox gives you. */
+function Dial({ view, s }) {
+  // Like a car's instruments when you start it: one full sweep, then the real value.
+  const [boot, setBoot] = useState(still ? 2 : 0);
+  useEffect(() => {
+    const timers = still ? [] : [setTimeout(setBoot, 60, 1), setTimeout(setBoot, 800, 2)];
+    return () => timers.forEach(clearTimeout);
+  }, []);
   const opened = useRef(s?.nudges);
-  useEffect(() => { before.current = done; });
-  const last = s ? s.force_after / s.kick : .9;
-  const mark = w && view.tone === "active" ? 2 * Math.PI * w.interval / s.kick : null;
-  const circle = (name, from, size) => html`<circle class=${name} cx="64" cy="64" r=${R}
-    stroke-dasharray="${LENGTH * size} ${LENGTH}" stroke-dashoffset=${-LENGTH * from} />`;
-  return html`<div class="ring" role="img" aria-label=${w ? `${Math.floor(w.elapsed / 60)} of 20 minutes without input` : view.title}
-      title="The full circle is 20 minutes: that's when Roblox kicks you">
-    <svg class="dial" width="128" height="128" viewBox="0 0 128 128">
-      <defs><linearGradient id="tone" gradientUnits="userSpaceOnUse" x1="7" y1="64" x2="121" y2="64">
-        <stop offset="0" style="stop-color:var(--a)" /><stop offset="1" style="stop-color:var(--b)" /></linearGradient></defs>
-      ${circle("track", 0, last - .012)}${circle("danger", last + .012, 1 - last - .042)}
-      ${view.scan
-        ? html`<g class="scan" key="scan">${circle("arc", 0, .16)}</g>`
-        : html`<circle key="arc" class=${`arc ${back ? "back" : ""}`} cx="64" cy="64" r=${R} stroke-dasharray=${LENGTH}
-            style=${{ strokeDashoffset: LENGTH * (1 - done), opacity: done ? 1 : 0 }} />`}
-      ${mark !== null && html`<circle class="mark" cx=${64 + R * Math.cos(mark)} cy=${64 + R * Math.sin(mark)} r="2.5" />`}
-    </svg>
-    ${s && s.nudges !== opened.current && html`<div class="pulse" key=${s.nudges}></div>`}
+  const last = useRef({ value: 0, glideUntil: 0 });
+
+  const w = view.tone === "active" ? view.w : null;
+  const real = w ? Math.min(1, w.elapsed / s.kick) : view.scan ? .22 : s ? 1 : 0;
+  const value = boot === 2 ? real : boot;
+  // Each second moves it by a third of a pixel: only real jumps are worth animating.
+  if (Math.abs(value - last.current.value) > .01) last.current.glideUntil = Date.now() + 950;
+  last.current.value = value;
+
+  const style = { "--p": value, "--last": `${360 * (s ? s.force_after / s.kick : .9)}deg`, "--power": w || view.scan || boot < 2 ? 1 : .5 };
+  const scan = view.scan && boot === 2 ? "scan" : "";
+  return html`<div class=${`dial ${Date.now() < last.current.glideUntil ? "glide" : ""}`} style=${style} role="img"
+      aria-label=${w ? `${Math.floor(w.elapsed / 60)} of 20 minutes without input` : view.title} title="A full turn is 20 minutes: that's when Roblox kicks you">
+    <div class="halo"><i class=${scan}></i></div>
+    <div class="ticks base"></div>
+    <div class=${`ticks lit ${scan}`}></div>
+    ${w && html`<div class="mark" style=${{ rotate: `${360 * w.interval / s.kick}deg` }}></div>`}
+    ${s && s.nudges !== opened.current && html`<div class="ticks flash" key=${`flash${s.nudges}`}></div><div class="wave" key=${`wave${s.nudges}`}></div>`}
     <div class="center">${view.left === undefined
-      ? html`<div class="glyph in" key=${view.icon}><${Icon} name=${view.icon} /></div>`
+      ? html`<div class="glyph in" key=${view.icon}>${view.icon === "pause" ? html`<${PauseIcon} />` : html`<${Icon} name=${view.icon} />`}</div>`
       : html`<${Time} seconds=${view.left} /><small>${view.caption}</small>`}</div>
   </div>`;
 }
 
-function Button({ icon, label, ...props }) {
-  return html`<button class="btn" type="button" title=${label} aria-label=${label} ...${props}><${Icon} name=${icon} /></button>`;
+function Button({ label, children, ...props }) {
+  return html`<button class="btn" type="button" data-tip=${label} aria-label=${label} ...${props}>${children}</button>`;
+}
+
+function duration(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
 }
 
 function App() {
@@ -225,24 +275,32 @@ function App() {
 
   return html`<main class="app">
     <div class="top">
-      <${Ring} view=${view} s=${s} />
-      <div class="info" role="status" title=${s ? `${s.nudges} action${s.nudges === 1 ? "" : "s"} so far` : ""}>
-        <span class="pill">${view.pill}</span>
-        <h1 class="in" key=${view.title}>${view.title}</h1>
-        <p class="in" key=${detail}>${detail}</p>
+      <${Dial} view=${view} s=${s} />
+      <div class="info">
+        <div role="status">
+          <span class="pill">${view.pill}</span>
+          <h1 class="in" key=${view.title}>${view.title}</h1>
+          <p class="in" key=${detail}>${detail}</p>
+        </div>
+        ${s && html`<dl><div><dt>running</dt><dd>${duration(s.uptime)}</dd></div>
+          <div><dt>${s.nudges === 1 ? "action" : "actions"}</dt><dd class="in" key=${s.nudges}>${s.nudges}</dd></div></dl>`}
       </div>
     </div>
     <div class="bar">
-      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length || acting}>${acting ? "Acting…" : "Act now"}</button>
-      <${Button} icon=${s?.paused ? "play" : "pause"} label=${s?.hotkey ? `${pause} (${s.hotkey})` : pause} disabled=${!s} onClick=${() => act("pause")} />
-      ${s?.can_hide && html`<${Button} icon="ghost" label="Stealth: Roblox stays invisible while RAFK acts" role="switch"
-        aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"} onClick=${stealth} />`}
-      <${Button} icon="sliders" label="Settings" disabled=${!s} onClick=${settings} />
-      ${s && s.platform !== "windows" && html`<${Button} icon="power" label="Quit RAFK" onClick=${() => act("quit")} />`}
+      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length || acting}><${Icon} name="bolt" />${acting ? "Acting…" : "Act now"}</button>
+      <${Button} label=${s?.hotkey ? `${pause} (${s.hotkey})` : pause} disabled=${!s} onClick=${() => act("pause")}><${PauseIcon} play=${s?.paused} /><//>
+      ${s?.can_hide && html`<${Button} label=${s.stealth ? "Stealth is on" : "Stealth is off"} role="switch" aria-label="Stealth"
+        aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"} onClick=${stealth}><${Icon} name="ghost" /><//>`}
+      <${Button} label="Settings" disabled=${!s} onClick=${settings}><${Icon} name="sliders" /><//>
+      ${s && s.platform !== "windows" && html`<${Button} label="Quit RAFK" onClick=${() => act("quit")}><${Icon} name="power" /><//>`}
     </div>
   </main>`;
 }
 
+addEventListener("pointermove", (e) => {
+  document.documentElement.style.setProperty("--x", `${e.clientX}px`);
+  document.documentElement.style.setProperty("--y", `${e.clientY}px`);
+});
 render(html`<${App} />`, document.body);
 </script>
 </body>

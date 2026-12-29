@@ -13,7 +13,7 @@ const PREACT: &[u8] = include_bytes!("../assets/preact.js");
 const ICON: &[u8] = include_bytes!("../assets/rafk.ico");
 const MAX_REQUEST: usize = 16 * 1024;
 /// Outer size of the window, in logical pixels: just fits the compact page.
-const WINDOW_SIZE: (i32, i32) = (336, 260);
+const WINDOW_SIZE: (i32, i32) = (356, 268);
 
 pub fn url(port: u16) -> String {
     format!("http://127.0.0.1:{port}/")
