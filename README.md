@@ -131,8 +131,8 @@ sur macOS, `./rafk` sous Linux).
 L'ID du jeu est le nombre dans l'URL : `roblox.com/games/`**`920587237`**`/...`
 
 Pour changer les réglages, clique sur « Settings » dans le tableau de bord : tout
-s'applique et s'enregistre aussitôt. Pour que le jeu soit relancé tout seul, colle son
-lien ou son ID dans « Game ».
+s'applique et s'enregistre aussitôt. Pour que le jeu soit relancé tout seul, clique
+sur « Current » pendant que tu y joues, ou colle son lien ou son ID dans « Game ».
 
 Les options plus rares sont dans le fichier (App > « Open file »), chacune expliquée comme
 dans [`config.example.toml`](config.example.toml) : enregistre-le, puis relance RAFK. Il

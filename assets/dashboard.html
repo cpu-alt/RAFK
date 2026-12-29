@@ -171,7 +171,9 @@
   @keyframes shake { 20%, 60% { translate: -5px; } 40%, 80% { translate: 5px; } }
   .select { cursor: pointer; color-scheme: dark; }
   .select option { background: #1a1e2a; }
-  .text { height: 32px; padding: 0 12px; border-radius: 9px; background: rgb(255 255 255 / .08); font-weight: 600; font-size: 12.5px; transition: background .2s; }
+  .pick { display: flex; gap: 8px; min-width: 0; }
+  .pick .field { flex: 0 1 176px; }
+  .text { height: 32px; flex: none; padding: 0 12px; border-radius: 9px; background: rgb(255 255 255 / .08); font-weight: 600; font-size: 12.5px; transition: background .2s; }
   .text:hover { background: rgb(255 255 255 / .15); }
 
   .slide { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 220px; }
@@ -344,7 +346,7 @@ function gameId(text) {
   return Number(id) > 0 ? Number(id) : undefined;
 }
 
-function Settings({ s, open, tab, save, fail, onClose, onFile }) {
+function Settings({ s, open, tab, save, fail, onClose, onFile, onCurrent }) {
   const now = s.settings;
   const toggle = (name) => {
     const actions = now.actions.includes(name) ? now.actions.filter((a) => a !== name) : [...now.actions, name];
@@ -357,8 +359,8 @@ function Settings({ s, open, tab, save, fail, onClose, onFile }) {
     return () => removeEventListener("keydown", onKey);
   }, [open]);
   const pages = [
-    html`<${Setting} name="Game"><${Field} label="Game to rejoin" value=${String(now.place_id ?? "")} placeholder="ID or link" read=${gameId}
-        onSave=${(place_id) => save({ place_id })} onMistake=${() => fail("Not a Roblox game")} /><//>
+    html`<${Setting} name="Game"><div class="pick">${s.windows.length > 0 && html`<button class="text" type="button" onClick=${onCurrent}>Current</button>`}<${Field} label="Game to rejoin" value=${String(now.place_id ?? "")} placeholder="ID or link" read=${gameId}
+        onSave=${(place_id) => save({ place_id })} onMistake=${() => fail("Not a Roblox game")} /></div><//>
       <${Setting} name="Auto-rejoin"><${Switch} label="Auto-rejoin" on=${now.auto_rejoin && now.place_id !== null} disabled=${now.place_id === null}
         onClick=${() => save({ auto_rejoin: !now.auto_rejoin })} /><//>
       <${Setting} name="Discord alerts">${now.discord
@@ -484,7 +486,7 @@ function App() {
           </dl>`}
         </div>
       </section>
-      ${s && html`<${Settings} s=${s} open=${open} tab=${tab} save=${save} fail=${setError} onClose=${() => setOpen(false)} onFile=${() => act("file")} />`}
+      ${s && html`<${Settings} s=${s} open=${open} tab=${tab} save=${save} fail=${setError} onClose=${() => setOpen(false)} onFile=${() => act("file")} onCurrent=${() => act("current-game")} />`}
     </div>
     <div class="bar">
       <div class="stack">

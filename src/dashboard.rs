@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use crate::app::App;
-use crate::{config, sys};
+use crate::{config, logwatch, sys};
 
 const PAGE: &[u8] = include_bytes!("../assets/dashboard.html");
 const PREACT: &[u8] = include_bytes!("../assets/preact.js");
@@ -128,6 +128,15 @@ fn respond(request: &str, app: &Arc<App>, port: u16) -> Response {
                 "/api/nudge" => app.request_nudge(),
                 "/api/settings" => {
                     if let Err(why) = change(app, body) {
+                        return Response { body: why.into_bytes(), ..refuse("400 Bad Request") };
+                    }
+                }
+                "/api/current-game" => {
+                    let done = match logwatch::current_game(&sys::log_dir()) {
+                        Some(place) => change(app, &format!(r#"{{"place_id":{place},"auto_rejoin":true}}"#)),
+                        None => Err("No game found".into()),
+                    };
+                    if let Err(why) = done {
                         return Response { body: why.into_bytes(), ..refuse("400 Bad Request") };
                     }
                 }

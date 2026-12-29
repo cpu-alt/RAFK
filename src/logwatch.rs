@@ -45,6 +45,27 @@ fn logs(folder: &Path) -> impl Iterator<Item = (PathBuf, Metadata)> {
     })
 }
 
+/// The game being played, or the last one: the place the user launched, not the part of the
+/// game they were teleported to, which can't always be joined from outside.
+pub fn current_game(folder: &Path) -> Option<u64> {
+    let mut logs: Vec<_> = logs(folder).collect();
+    logs.sort_by_key(|(_, m)| std::cmp::Reverse(m.modified().ok()));
+    logs.iter().find_map(|(path, _)| launched_place(&String::from_utf8_lossy(&fs::read(path).ok()?)))
+}
+
+fn launched_place(log: &str) -> Option<u64> {
+    let field = |line: &str, name: &str| Some(line.split_once(name)?.1.split(',').next()?.trim().to_owned());
+    // (place, whole game, whether the user launched it)
+    let joins = log.lines().rev().filter(|l| l.contains("game_join_loadtime")).filter_map(|line| {
+        let place: u64 = field(line, "placeid:")?.parse().ok()?;
+        let launched = field(line, "referral_page:").is_some_and(|page| !page.is_empty());
+        Some((place, field(line, "universeid:"), launched))
+    });
+    let mut joins = joins.peekable();
+    let (last, game, _) = joins.peek()?.clone();
+    joins.find(|(_, g, launched)| *launched && *g == game).map(|(place, ..)| place).or(Some(last))
+}
+
 impl LogWatcher {
     /// Starts at the end of whatever exists now: old sessions don't count.
     pub fn new(patterns: impl IntoIterator<Item = String>, folder: &Path) -> Self {
@@ -86,6 +107,26 @@ impl LogWatcher {
 pub mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn the_game_the_user_launched() {
+        let join = |place: u64, game: u64, page: &str| {
+            format!(
+                "2026-12-29T09:32:43.226Z,428.2,7454,6 [FLog::GameJoinLoadTime] Report game_join_loadtime: \
+                 placeid:{place}, join_time:0.6, universeid:{game}, referral_page:{page}, sid:23b9, userid:1, \n"
+            )
+        };
+        assert_eq!(launched_place("nothing here\n"), None);
+        assert_eq!(launched_place(&(join(10, 1, "RequestGame") + &join(11, 1, ""))), Some(10), "teleported inside the game");
+        assert_eq!(launched_place(&(join(10, 1, "RequestGame") + &join(20, 2, "RequestGame"))), Some(20), "changed game");
+        assert_eq!(launched_place(&(join(10, 1, "RequestGame") + &join(30, 3, ""))), Some(30), "sent to another game");
+
+        let folder = folder("current");
+        append(&folder.join("a_Player_last.log"), &join(10, 1, "RequestGame"));
+        crate::sleep(0.05);
+        append(&folder.join("b_Player_last.log"), "a session that joined nothing\n");
+        assert_eq!(current_game(&folder), Some(10));
+    }
 
     /// An empty folder of its own for each test.
     pub fn folder(name: &str) -> PathBuf {
