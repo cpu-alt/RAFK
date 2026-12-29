@@ -18,15 +18,15 @@ jitter_seconds = 60           # ± aléatoire pour ne pas être trop régulier
 #   key:<touche>  une touche brute : space w a s d i o left right
 actions = ["jump", "camera"]
 
-# Si tu utilises le PC, RAFK attend que tu sois inactif depuis X secondes
-# avant de prendre le focus… sauf s'il approche du kick : il force alors l'action.
-user_idle_seconds = 30
+# RAFK attend une petite pause de X secondes au clavier et à la souris avant de
+# prendre le focus… sauf s'il approche du kick : il force alors l'action.
+user_idle_seconds = 3
 force_after_seconds = 1080    # doit rester < 1200
 
 restore_focus = true          # rend le focus à ta fenêtre après l'action
 restore_minimized = true      # re-minimise Roblox s'il l'était
-# Roblox n'accepte les touches que s'il a le focus : RAFK le prend ~0,3 s, mais
-# rend la fenêtre transparente pendant ce temps, tu ne la vois jamais passer.
+# Roblox n'accepte les touches que s'il a le focus : RAFK le prend un instant (moins de
+# 0,1 s sous Windows) et rend la fenêtre transparente, tu ne la vois jamais passer.
 # (Windows, et Linux sous X11 ; sans effet ailleurs)
 stealth = true
 

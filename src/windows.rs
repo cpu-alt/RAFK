@@ -138,9 +138,19 @@ pub fn focus_window(id: i64) -> bool {
                 AttachThreadInput(own, front, 0);
             }
         }
-        sleep(0.1);
+        for _ in 0..50 {
+            if foreground_window() == id {
+                return true;
+            }
+            sleep(0.002);
+        }
     }
-    foreground_window() == id
+    false
+}
+
+/// Returns once the window has handled what was sent to it so far (the focus, a key).
+pub fn settle(id: i64) {
+    unsafe { SendMessageTimeoutW(hwnd(id), WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 500, null_mut()) };
 }
 
 pub fn minimize_window(id: i64) {

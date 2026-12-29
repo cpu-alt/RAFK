@@ -4,7 +4,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, Thread};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -43,6 +43,8 @@ struct WindowState {
 struct View {
     windows: BTreeMap<i64, WindowState>,
     nudges: u32,
+    /// How long the last action kept the focus, in ms.
+    focus_ms: Option<u64>,
     relaunches: u32,
     disconnected: bool,
     needs_setup: bool,
@@ -180,7 +182,7 @@ impl App {
         });
         json!({
             "version": crate::VERSION,
-            "page": crate::dashboard::page_id(),
+            "page": *crate::dashboard::PAGE_ID,
             "platform": std::env::consts::OS,
             "paused": self.is_paused(),
             "stealth": cfg.stealth && sys::can_hide(),
@@ -188,6 +190,7 @@ impl App {
             "hotkey": cfg.pause_hotkey,
             "uptime": now - self.started,
             "nudges": view.nudges,
+            "focus_ms": view.focus_ms,
             "relaunches": view.relaunches,
             "kick": ROBLOX_KICK_SECONDS,
             "force_after": cfg.force_after_seconds,
@@ -251,6 +254,8 @@ pub struct Loop {
     view: View,
     idle: UserIdle,
     killed: HashSet<u32>,
+    /// Windows found from now on have just opened.
+    looked: bool,
     awake: bool,
     /// Interval and jitter the windows' next actions were drawn with.
     pace: (f64, f64),
@@ -275,6 +280,7 @@ impl Loop {
             view: View::default(),
             idle: UserIdle::new(now(), sys::idle_seconds()),
             killed: HashSet::new(),
+            looked: false,
             awake: false,
             pace: (app.cfg().interval_seconds, app.cfg().jitter_seconds),
             no_window_since: None,
@@ -444,11 +450,13 @@ impl Loop {
                 // Left invisible by a RAFK killed mid-action (Roblox itself never is layered).
                 sys::set_invisible(w.id, false);
             }
+            let interval = self.interval();
             let state = WindowState {
                 pid: w.pid,
                 title: w.title.clone(),
-                last_activity: now,
-                interval: self.interval(),
+                // Open before RAFK: it may have been idle for long, so act at the first pause.
+                last_activity: if self.looked { now } else { now - interval },
+                interval,
                 ..Default::default()
             };
             self.view.windows.insert(w.id, state);
@@ -456,6 +464,7 @@ impl Loop {
             self.launch_attempts = 0;
             self.view.disconnected = false;
         }
+        self.looked = true;
     }
 
     fn interval(&self) -> f64 {
@@ -469,10 +478,15 @@ impl Loop {
         let give_back = self.app.cfg().restore_focus && !ids.contains(&foreground) && sys::is_window(foreground);
         let previous = give_back.then_some(foreground);
         for &id in ids {
+            let start = Instant::now();
             let done = self.nudge_window(id, previous);
+            let ms = start.elapsed().as_millis() as u64;
             self.idle.own_input_until = now();
             match &done {
-                Ok(spec) => info!("Action « {spec} » envoyée (fenêtre {id})"),
+                Ok(spec) => {
+                    self.view.focus_ms = Some(ms);
+                    info!("Action « {spec} » envoyée en {ms} ms (fenêtre {id})");
+                }
                 Err(e) => warning!("{e} (fenêtre {id})"),
             }
             self.after_nudge(id, done.is_ok(), now());
@@ -508,11 +522,15 @@ impl Loop {
         if !sys::focus_window(id) {
             return Err("Impossible de mettre Roblox au premier plan".into());
         }
-        sleep(0.15);
+        if was_minimized {
+            sleep(0.15); // it hasn't drawn anything for a while
+        }
+        sys::settle(id);
         let spec = &cfg.actions[(random() * cfg.actions.len() as f64) as usize % cfg.actions.len()];
         let done = actions::run(spec);
         // Another window came to the front meanwhile: it got the keys, not Roblox.
         let kept_focus = sys::foreground_window() == id;
+        sys::settle(id);
         if was_minimized && cfg.restore_minimized {
             sys::minimize_window(id);
         }
@@ -678,6 +696,17 @@ mod tests {
         }
         assert!(looper.app.cfg().stealth, "all or nothing");
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+    }
+
+    #[test]
+    fn a_window_open_before_rafk_may_be_close_to_the_kick() {
+        let mut looper = Loop::new(&App::new(Config::default()));
+        let window = |id| GameWindow { id, pid: id as u32, title: "Roblox".into() };
+        looper.sync_windows(&[window(1)], 5000.0);
+        looper.sync_windows(&[window(1), window(2)], 5001.0);
+        let elapsed = |id| 5001.0 - looper.view.windows[&id].last_activity;
+        assert!(elapsed(1) >= looper.view.windows[&1].interval, "RAFK restarted: due now");
+        assert_eq!(elapsed(2), 0.0, "just opened");
     }
 
     #[test]

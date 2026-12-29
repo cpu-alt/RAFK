@@ -52,7 +52,7 @@ impl Default for Config {
             interval_seconds: 480.0,
             jitter_seconds: 60.0,
             actions: strings(&["jump", "camera"]),
-            user_idle_seconds: 30.0,
+            user_idle_seconds: 3.0,
             force_after_seconds: 1080.0,
             process_names: strings(&[sys::PROCESS_NAME]),
             restore_focus: true,

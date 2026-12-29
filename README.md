@@ -35,14 +35,15 @@ programme envoyer des touches à un autre.
 
 - **Actions variées** : saut, petit pas avant/arrière, rotation de caméra, zoom…
   tirées au hasard, à intervalle aléatoire.
-- **Ne te dérange pas** : si tu utilises le PC, RAFK attend que tu sois inactif
+- **Ne te dérange pas** : si tu utilises le PC, RAFK attend une pause de 3 s
   avant de prendre le focus, et ne force l'action qu'avant le kick. Si tu joues,
   il ne fait rien. Le focus revient ensuite sur ta fenêtre, et Roblox est
   re-minimisé s'il l'était.
 - **Invisible** (`stealth`, Windows et Linux X11) : Roblox n'accepte les touches que s'il a le focus
-  (testé : touches et molette envoyées en arrière-plan sont ignorées). RAFK le
-  lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
-  de flash à l'écran.
+  (testé : touches, molette et manette virtuelle envoyées en arrière-plan sont ignorées).
+  RAFK le lui donne un instant, moins de 0,1 s sous Windows, et la fenêtre reste
+  transparente pendant ce temps : pas de flash à l'écran. La durée réelle de la dernière
+  action s'affiche dans les réglages.
 - **Tableau de bord** : un petit panneau avec le compte à rebours de la prochaine action. Le
   tour complet de l'anneau, ce sont les 20 min avant le kick ; sa couleur change en pause ou
   si tu es déconnecté.

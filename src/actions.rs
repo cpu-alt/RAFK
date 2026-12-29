@@ -34,10 +34,15 @@ pub fn check(spec: &str) -> Result<(), String> {
 }
 
 pub fn run(spec: &str) -> Result<(), String> {
-    let (keys, hold) = resolve(spec)?;
+    let (keys, mut hold) = resolve(spec)?;
+    // Measured on Windows: Roblox takes even a 15 ms press. The shorter, the less the focus is away.
+    let brief = cfg!(windows);
+    if brief {
+        hold = 0.04;
+    }
     for key in keys {
         press(key, hold)?;
-        if keys.len() > 1 {
+        if keys.len() > 1 && !brief {
             sleep(0.15);
         }
     }

@@ -145,6 +145,7 @@
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 46px; }
   .row + .row { border-top: 1px solid rgb(255 255 255 / .07); }
   .row > span:first-child { flex: none; }
+  .row small { margin-left: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
   .error { display: grid; place-items: center; z-index: 1; pointer-events: none; border-radius: 13px; background: #4a1826; color: #ffc2b8; font-size: 12.5px; text-align: center; }
 
   .switch { position: relative; width: 42px; height: 24px; flex: none; border-radius: 12px; background: rgb(255 255 255 / .14); transition: background .3s, opacity .3s; }
@@ -366,7 +367,7 @@ function Settings({ s, open, tab, save, fail, onClose, onFile }) {
     html`<${Setting} name="Every"><${Minutes} seconds=${now.interval_seconds} max=${now.interval_max} onSave=${(interval_seconds) => save({ interval_seconds })} /><//>
       <div class="row"><div class="chips" role="group" aria-label="Actions">${ACTIONS.map((name) => html`<button type="button" key=${name}
         aria-pressed=${String(now.actions.includes(name))} onClick=${() => toggle(name)}>${name[0].toUpperCase() + name.slice(1)}</button>`)}</div></div>
-      ${s.can_hide && html`<${Setting} name="Stealth"><${Switch} label="Stealth" on=${s.stealth} onClick=${() => save({ stealth: !s.stealth })} /><//>`}`,
+      ${s.can_hide && html`<${Setting} name=${html`Stealth${s.focus_ms !== null && html`<small>${s.focus_ms} ms</small>`}`}><${Switch} label="Stealth" on=${s.stealth} onClick=${() => save({ stealth: !s.stealth })} /><//>`}`,
     html`<${Setting} name="Pause key"><select class="select" aria-label="Pause key" value=${now.pause_hotkey} onChange=${(e) => save({ pause_hotkey: e.target.value })}>
         <option value="">Off</option>${[...new Set([...KEYS, now.pause_hotkey])].filter(Boolean).map((key) => html`<option value=${key} key=${key}>${key}</option>`)}</select><//>
       <${Setting} name="Keep PC awake"><${Switch} label="Keep PC awake" on=${now.prevent_sleep} onClick=${() => save({ prevent_sleep: !now.prevent_sleep })} /><//>

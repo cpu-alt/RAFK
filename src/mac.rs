@@ -263,6 +263,11 @@ pub fn focus_window(id: i64) -> bool {
     foreground_window() == id
 }
 
+/// Leaves the window time to handle the focus or a key.
+pub fn settle(_id: i64) {
+    sleep(0.15);
+}
+
 pub fn is_hung(id: i64) -> bool {
     /// Apps that replied to Accessibility at least once.
     static ANSWERED: Mutex<Option<HashSet<i64>>> = Mutex::new(None);

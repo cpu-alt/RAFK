@@ -149,6 +149,11 @@ pub fn focus_window(id: i64) -> bool {
     }
 }
 
+/// Leaves the window time to handle the focus or a key.
+pub fn settle(_id: i64) {
+    sleep(0.15);
+}
+
 /// No reliable sign of it: a frozen Roblox ends up as a disconnect.
 pub fn is_hung(_id: i64) -> bool {
     false

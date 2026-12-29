@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use crate::app::App;
@@ -168,11 +168,11 @@ pub fn send_action(port: u16, action: &str) -> bool {
 }
 
 /// Changes with the page: one left open during an update knows it must reload.
-pub fn page_id() -> String {
+pub static PAGE_ID: LazyLock<String> = LazyLock::new(|| {
     let mut hasher = DefaultHasher::new();
     PAGE.hash(&mut hasher);
     format!("{:x}", hasher.finish())
-}
+});
 
 /// A small panel of its own if a browser with an app mode is installed, else a tab.
 /// Returns once it is in place, which can take seconds.
