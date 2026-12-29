@@ -81,17 +81,16 @@
   .digit span { display: block; transition: transform .6s var(--smooth); }
   .digit i { display: block; font-style: normal; height: 37px; }
 
-  .info { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 0; }
-  .pill { display: inline-flex; align-items: center; gap: 7px; color: var(--b); font-size: 12px; font-weight: 600; }
-  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--b); box-shadow: 0 0 9px 1px var(--a); }
-  h1 { margin: 5px 0 2px; font: 600 18px/1.25 var(--display); letter-spacing: -.015em; }
-  p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.35; }
-  .in { animation: in .5s var(--smooth); }
-  @keyframes in { from { opacity: 0; filter: blur(5px); transform: translateY(6px); } }
-  dl { display: flex; gap: 20px; margin: 0; }
-  dl div { display: flex; flex-direction: column-reverse; }
-  dt { color: var(--muted); font-size: 11px; line-height: 1.3; }
-  dd { margin: 0; font: 600 14px/1.3 var(--display); font-variant-numeric: tabular-nums; }
+  .info { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 1px 0; }
+  h1 { display: flex; align-items: center; gap: 9px; margin: 0; font: 600 19px/28px var(--display); letter-spacing: -.015em; white-space: nowrap; }
+  h1::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--b); box-shadow: 0 0 10px 1px var(--a); }
+  .in { animation: in .4s var(--smooth); }
+  @keyframes in { from { opacity: 0; filter: blur(4px); transform: translateY(5px); } }
+  dl { margin: 0; }
+  dl div { display: flex; justify-content: space-between; align-items: center; height: 32px; border-top: 1px solid rgb(255 255 255 / .07); }
+  dt { color: var(--muted); font-size: 12.5px; }
+  dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  kbd { font: inherit; font-size: 12px; padding: 1px 7px 2px; border-radius: 6px; background: rgb(255 255 255 / .1); box-shadow: inset 0 -1px 0 rgb(255 255 255 / .14); }
 
   .bar { display: flex; gap: 8px; }
   .btn {
@@ -111,7 +110,11 @@
   .btn.on { color: var(--b); --face: color-mix(in srgb, var(--a) 20%, #10131b); }
   .btn.main { flex: 1; color: var(--text); font-weight: 600; font-size: 14px; --face: color-mix(in srgb, var(--a) 26%, #10131b); --rim: color-mix(in srgb, var(--a) 60%, transparent); }
   .btn.main:hover { --face: color-mix(in srgb, var(--a) 42%, #10131b); }
-  .btn.main .icon { color: var(--b); fill: currentColor; }
+  .btn.main .icon { color: var(--b); }
+  .btn.main .bolt { fill: currentColor; }
+  .btn.main[aria-busy="true"] { pointer-events: none; }
+  .spin { animation: spin .7s linear infinite; }
+  @keyframes spin { to { rotate: 360deg; } }
   .btn[data-tip]::after {
     content: attr(data-tip); position: absolute; bottom: calc(100% + 7px); right: 0; padding: 4px 9px; border-radius: 8px; white-space: nowrap;
     background: #232836; color: var(--text); font-size: 11.5px; box-shadow: 0 6px 18px rgb(0 0 0 / .45); pointer-events: none;
@@ -133,13 +136,16 @@ const { html, render, useState, useEffect, useRef } = htmPreact;
 
 const ICONS = {
   bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6z",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  cross: "M7 7l10 10M17 7L7 17",
+  spin: "M12 4a8 8 0 1 0 8 8",
   ghost: "M5 20V11a7 7 0 0 1 14 0v9l-2.3-2-2.4 2-2.3-2-2.3 2-2.4-2zM9.5 11v.01M14.5 11v.01",
   sliders: "M4 8h8M18 8h2M4 16h2M12 16h8M15 5.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9 13.500a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   power: "M12 3.500v8M6.8 7a7.5 7.5 0 1 0 10.4 0",
   gamepad: "M7.5 7h9a5 5 0 0 1 4.9 4l.6 3.500a2.6 2.6 0 0 1-4.6 2L15.8 15H8.200l-1.6 1.500a2.6 2.6 0 0 1-4.6-2L2.6 11a5 5 0 0 1 4.9-4zM8 9.800v2.800M6.6 11.200h2.800M15.5 11.200v.01M17.5 9.800v.01",
   alert: "M12 8v5M12 16.500v.01M12 3.500a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17z",
 };
-const Icon = ({ name }) => html`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
+const Icon = ({ name }) => html`<svg class=${`icon ${name}`} viewBox="0 0 24 24" aria-hidden="true"><path d=${ICONS[name]} /></svg>`;
 
 // Same number of points, so that one melts into the other.
 const PAUSE = ["M7 5L10.5 5L10.5 19L7 19Z", "M13.5 5L17 5L17 19L13.5 19Z"];
@@ -147,22 +153,25 @@ const PLAY = ["M7 4.5L13 8.25L13 15.75L7 19.5Z", "M13 8.25L19 12L19 12L13 15.75Z
 const PauseIcon = ({ play }) => html`<svg class="icon solid" viewBox="0 0 24 24" aria-hidden="true">
   ${(play ? PLAY : PAUSE).map((d) => html`<path d=${d} style=${`d: path("${d}")`} />`)}</svg>`;
 
-/** What to show. The window closest to the kick decides. */
+const clock = (seconds) => {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** What to show: a word, and one fact [name, value]. The window closest to the kick decides. */
 function describe(s) {
-  if (!s) return { tone: "idle", pill: "Stopped", title: "RAFK is closed", detail: "Start it to stay in game", icon: "power" };
+  if (!s) return { tone: "idle", title: "Offline", icon: "power" };
   const w = [...s.windows].sort((a, b) => b.elapsed - a.elapsed)[0];
-  const error = (title, detail) => ({ tone: "error", pill: "Attention", title, detail, icon: "alert", w });
-  if (s.paused) return { tone: "paused", pill: "Paused", title: "RAFK is resting", detail: s.hotkey ? `Press ${s.hotkey} to resume` : "Resume when you leave", icon: "pause" };
-  if (s.needs_setup) return error("Setup needed", s.platform === "macos" ? "Allow it in Accessibility settings" : "Run rafk --list to see why");
-  if (s.disconnected) return error("Disconnected", s.place_id ? "Starting your game again" : "Reconnect in Roblox");
-  if (!w) return { tone: "idle", pill: "Waiting", title: s.place_id ? "Roblox is closed" : "Open Roblox", detail: s.place_id ? "Starting your game again" : "Then leave, RAFK is on it", icon: "gamepad", scan: true };
-  if (w.hung) return error("Roblox froze", s.place_id ? "Restarting it if it stays frozen" : "Close it and open it again");
-  const active = { tone: "active", pill: "Active", w };
-  if (w.focused && w.elapsed < 5) return { ...active, title: "You're playing", detail: "RAFK stays out of it", icon: "gamepad" };
-  const games = s.windows.length > 1 ? `Guarding ${s.windows.length} games` : "Guarding Roblox";
-  const minutes = Math.floor(w.elapsed / 60);
-  if (w.elapsed < w.interval) return { ...active, title: games, detail: minutes ? `No input for ${minutes} min` : "Just active", left: w.interval - w.elapsed, caption: "next action" };
-  return { ...active, title: "You're busy", detail: "Acts when you step away", left: s.force_after - w.elapsed, caption: "at the latest" };
+  const auto = s.place_id ? "on" : "off";
+  if (s.paused) return { tone: "paused", title: "Paused", icon: "pause", fact: s.hotkey && ["Resume", html`<kbd>${s.hotkey}</kbd>`] };
+  if (s.needs_setup) return { tone: "error", title: "Setup needed", icon: "alert", fact: s.platform === "macos" ? ["Allow", "Accessibility"] : ["Run", "rafk --list"] };
+  if (s.disconnected) return { tone: "error", title: "Disconnected", icon: "alert", fact: ["Auto-rejoin", auto] };
+  if (!w) return { tone: "idle", title: "No game", icon: "gamepad", scan: true, fact: ["Auto-rejoin", auto] };
+  if (w.hung) return { tone: "error", title: "Frozen", icon: "alert", fact: ["Auto-restart", auto] };
+  const active = { tone: "active", title: "Active", w, fact: ["Idle", clock(w.elapsed)] };
+  if (w.focused && w.elapsed < 5) return { ...active, title: "Playing", icon: "gamepad" };
+  if (w.elapsed < w.interval) return { ...active, left: w.interval - w.elapsed, caption: "next" };
+  return { ...active, left: s.force_after - w.elapsed, caption: "forced" };
 }
 
 const Digit = ({ value }) => html`<div class="digit"><span style=${{ transform: `translateY(${-37 * value}px)` }}>
@@ -199,7 +208,7 @@ function Dial({ view, s }) {
   const style = { "--p": value, "--last": `${360 * (s ? s.force_after / s.kick : .9)}deg`, "--power": w || view.scan || boot < 2 ? 1 : .5 };
   const scan = view.scan && boot === 2 ? "scan" : "";
   return html`<div class=${`dial ${Date.now() < last.current.glideUntil ? "glide" : ""}`} style=${style} role="img"
-      aria-label=${w ? `${Math.floor(w.elapsed / 60)} of 20 minutes without input` : view.title} title="A full turn is 20 minutes: that's when Roblox kicks you">
+      aria-label=${w ? `${Math.floor(w.elapsed / 60)} of 20 minutes without input` : view.title}>
     <div class="halo"><i class=${scan}></i></div>
     <div class="ticks base"></div>
     <div class=${`ticks lit ${scan}`}></div>
@@ -217,85 +226,106 @@ function Button({ label, children, ...props }) {
 
 function duration(seconds) {
   const minutes = Math.floor(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
+
+const Row = ({ name, children }) => html`<div><dt>${name}</dt><dd class="in" key=${typeof children === "number" ? children : name}>${children}</dd></div>`;
+
+const MAIN = { ready: ["bolt", "Act now"], busy: ["spin", "Acting"], done: ["check", "Done"], failed: ["cross", "Failed"] };
 
 function App() {
   const [s, setState] = useState(undefined);
-  const [notice, setNotice] = useState(null);
-  const [acting, setActing] = useState(null);
+  const [saved, setSaved] = useState(false);
+  const [main, setMain] = useState("ready");
+  const clicks = useRef({ last: 0, pending: 0 });
+  const wait = useRef(null);
 
-  const ask = async (path, options) => {
+  const ask = async (path, options, isCurrent) => {
+    let state = null;
+    let ok = false;
     try {
       const answer = await fetch(path, options);
-      if (!answer.ok) return null;
-      const state = await answer.json();
-      setState(state);
-      return state;
-    } catch {
-      setState(null);
-      return null;
-    }
+      ok = answer.ok;
+      state = ok ? await answer.json() : undefined;
+    } catch { /* RAFK is gone */ }
+    if (state !== undefined && isCurrent()) setState(state);
+    return ok;
   };
-  const act = (action) => ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } });
+  // A click shows at once. Until RAFK has answered it, what the polls read is out of date.
+  const act = async (action, change) => {
+    const now = clicks.current;
+    const id = ++now.last;
+    now.pending++;
+    if (change) setState((old) => old && { ...old, ...change });
+    const ok = await ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } }, () => id === now.last);
+    now.pending--;
+    return ok;
+  };
 
   useEffect(() => {
     let timer;
     const poll = async () => {
-      await ask("/api/state", { cache: "no-store" });
-      timer = setTimeout(poll, 1000);
+      clearTimeout(timer);
+      if (document.hidden) return;
+      const id = clicks.current.last;
+      await ask("/api/state", { cache: "no-store" }, () => id === clicks.current.last && !clicks.current.pending);
+      clearTimeout(timer);
+      timer = setTimeout(poll, wait.current ? 150 : 400);
     };
+    document.addEventListener("visibilitychange", poll);
     poll();
-    return () => clearTimeout(timer);
   }, []);
   useEffect(() => {
-    const timer = notice && setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-  useEffect(() => {
-    if (!acting || !s) return;
-    if (s.nudges > acting.count) setNotice("Done, Roblox got it");
-    else if (Date.now() > acting.until) setNotice("Not received, try again");
+    if (!wait.current || !s) return;
+    if (s.nudges > wait.current.count) setMain("done");
+    else if (Date.now() > wait.current.until) setMain("failed");
     else return;
-    setActing(null);
-  }, [s, acting]);
+    wait.current = null;
+  }, [s]);
+  useEffect(() => {
+    if (main !== "done" && main !== "failed") return;
+    const timer = setTimeout(setMain, 1400, "ready");
+    return () => clearTimeout(timer);
+  }, [main]);
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(setSaved, 5000, false);
+    return () => clearTimeout(timer);
+  }, [saved]);
 
   const view = describe(s);
   useEffect(() => { document.documentElement.dataset.tone = view.tone; }, [view.tone]);
   if (s === undefined) return null; // first answer still on its way
 
-  const detail = notice ?? view.detail;
   const nudge = () => {
-    setActing({ count: s.nudges, until: Date.now() + 4000 });
+    wait.current = { count: s.nudges, until: Date.now() + 4000 };
+    setMain("busy");
     act("nudge");
   };
-  const stealth = async () => {
-    const now = await act("stealth");
-    if (now) setNotice(now.stealth ? "Stealth on, acts unseen" : "Stealth off, Roblox shows");
-  };
-  const settings = async () => { if (await act("settings")) setNotice("Save, then restart RAFK"); };
-  const pause = s?.paused ? "Resume" : "Pause";
+  const settings = async () => setSaved(await act("settings"));
+  const fact = saved ? ["To apply", "restart"] : view.fact;
+  const [icon, label] = MAIN[main];
 
   return html`<main class="app">
     <div class="top">
       <${Dial} view=${view} s=${s} />
       <div class="info">
-        <div role="status">
-          <span class="pill">${view.pill}</span>
-          <h1 class="in" key=${view.title}>${view.title}</h1>
-          <p class="in" key=${detail}>${detail}</p>
-        </div>
-        ${s && html`<dl><div><dt>running</dt><dd>${duration(s.uptime)}</dd></div>
-          <div><dt>${s.nudges === 1 ? "action" : "actions"}</dt><dd class="in" key=${s.nudges}>${s.nudges}</dd></div></dl>`}
+        <h1 role="status"><span class="in" key=${view.title}>${view.title}</span></h1>
+        ${s && html`<dl>
+          ${fact && html`<${Row} key=${fact[0]} name=${fact[0]}>${fact[1]}<//>`}
+          <${Row} key="uptime" name="Uptime">${duration(s.uptime)}<//>
+          <${Row} key="actions" name="Actions">${s.nudges}<//>
+        </dl>`}
       </div>
     </div>
     <div class="bar">
-      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length || acting}><${Icon} name="bolt" />${acting ? "Acting…" : "Act now"}</button>
-      <${Button} label=${s?.hotkey ? `${pause} (${s.hotkey})` : pause} disabled=${!s} onClick=${() => act("pause")}><${PauseIcon} play=${s?.paused} /><//>
-      ${s?.can_hide && html`<${Button} label=${s.stealth ? "Stealth is on" : "Stealth is off"} role="switch" aria-label="Stealth"
-        aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"} onClick=${stealth}><${Icon} name="ghost" /><//>`}
+      <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length} aria-busy=${String(main === "busy")}>
+        <span class="in" key=${icon}><${Icon} name=${icon} /></span>${label}</button>
+      <${Button} label=${s?.paused ? "Resume" : "Pause"} disabled=${!s} onClick=${() => act("pause", { paused: !s.paused })}><${PauseIcon} play=${s?.paused} /><//>
+      ${s?.can_hide && html`<${Button} label="Stealth" role="switch" aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"}
+        onClick=${() => act("stealth", { stealth: !s.stealth })}><${Icon} name="ghost" /><//>`}
       <${Button} label="Settings" disabled=${!s} onClick=${settings}><${Icon} name="sliders" /><//>
-      ${s && s.platform !== "windows" && html`<${Button} label="Quit RAFK" onClick=${() => act("quit")}><${Icon} name="power" /><//>`}
+      ${s && s.platform !== "windows" && html`<${Button} label="Quit" onClick=${() => act("quit")}><${Icon} name="power" /><//>`}
     </div>
   </main>`;
 }
