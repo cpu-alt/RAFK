@@ -3,257 +3,252 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#d9dee7">
 <meta name="google" content="notranslate">
 <title>RAFK</title>
 <link rel="icon" href="/icon.ico?v=2">
 <style>
-  :root {
-    --bg: #1c1d22;
-    --raise: #2a2b32;
-    --line: #34353d;
-    --text: #f1f1f4;
-    --muted: #9a9ba6;
-    --blue: #3d7bff;
-    --amber: #e39a2b;
-    --red: #f0616d;
-    --spring: cubic-bezier(.34, 1.56, .64, 1);
-    --out: cubic-bezier(.22, 1, .36, 1);
-    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
-    font-size: 13px;
-    line-height: 1.4;
-    color: var(--text);
-    background: var(--bg);
+  /* The sky tells the state. The ground is the 20 minutes Roblox gives you: its edge is the kick. */
+  :root { --sky: #d9dee7; --ground: #56617a; --ink: #14213f; --head: #7b879d; --face: #fff; --last: #f2a93b; }
+  [data-tone="active"] { --sky: #bcddff; --ground: #1f479f; --head: #3d7bff; }
+  [data-tone="error"] { --sky: #ffd0c9; --ground: #96302c; --head: #d9463e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --sky: #2a303d; --ground: #56617a; --ink: #fff; --head: #98a3b8; }
+    [data-tone="active"] { --sky: #1a3270; --ground: #2f5fd0; --head: #6d9dff; }
+    [data-tone="error"] { --sky: #56202c; --ground: #a83a36; --head: #f0776f; }
   }
+  :root[data-tone="paused"] { --sky: #1b2045; --ground: #434b86; --ink: #fff; --head: #e39a2b; }
+
   * { box-sizing: border-box; }
-  body { max-width: 360px; margin: 0 auto; padding: 14px 16px 16px; user-select: none; overflow: hidden; }
-  button { font: inherit; color: inherit; }
-  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-
-  header { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
-  .status { display: flex; align-items: center; gap: 6px; color: var(--tone); font-size: 12px; }
-  .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .status[data-tone="active"] { --tone: var(--blue); }
-  .status[data-tone="active"]::before { animation: breathe 2.4s ease-in-out infinite; }
-  .status[data-tone="paused"] { --tone: var(--amber); }
-  .status[data-tone="idle"] { --tone: var(--muted); }
-  .status[data-tone="error"] { --tone: var(--red); }
-  @keyframes breathe { 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); } }
-
-  .next { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 0 8px; }
-  .next span { color: var(--muted); }
-  .next b {
-    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-    font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em;
+  html { height: 100%; background: var(--sky); }
+  body {
+    height: 100%; max-width: 380px; max-height: 260px; margin: 0 auto; overflow: hidden; user-select: none;
+    display: flex; flex-direction: column; color: var(--ink);
+    /* A road-sign face that Windows and macOS already have. */
+    font: 13px/1.3 Bahnschrift, "DIN Alternate", system-ui, sans-serif;
   }
-  .next b.word { font-size: 17px; }
-  .swap { animation: swap .4s var(--out); }
-  @keyframes swap { from { opacity: 0; transform: translateY(4px); } }
-
-  .track { position: relative; height: 6px; border-radius: 99px; background: var(--raise); overflow: hidden; }
-  .kick {
-    position: absolute; inset: 0 0 0 auto;
-    background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--red) 45%, transparent) 0 3px, transparent 3px 6px);
-  }
-  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--tone, var(--blue)); transition: width 1s linear, background .5s; }
-  .marker { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .6; transition: left .6s var(--out); }
-  .legend { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--muted); }
-
-  .row { display: flex; gap: 8px; margin-top: 14px; }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--raise);
-    cursor: pointer; transition: transform .15s var(--out), background .2s, border-color .2s;
-  }
-  .btn:hover { border-color: #4a4b55; }
-  .btn:active { transform: scale(.95); }
-  .btn svg { width: 14px; height: 14px; flex: none; }
-  .btn.primary { flex: 1; background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
-  .btn.primary:hover { background: #5a8fff; }
-  .btn.square { width: 34px; padding: 0; }
-  .btn[aria-busy="true"] { pointer-events: none; opacity: .85; }
-  .btn[aria-busy="true"] svg { animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-
-  footer { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 12px; }
-  footer label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .bump { display: inline-block; animation: bump .45s var(--spring); }
-  @keyframes bump { 40% { transform: scale(1.25); color: var(--text); } }
-  .link { padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-  .link:hover { color: var(--text); }
-  #settings { margin-left: auto; }
-  #quit:hover { color: var(--red); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   [hidden] { display: none !important; }
-  .switch {
-    position: relative; width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0;
-    background: var(--line); cursor: pointer; transition: background .25s;
-  }
-  .switch::after {
-    content: ""; position: absolute; top: 2.5px; left: 2.5px; width: 12px; height: 12px; border-radius: 50%;
-    background: #fff; transition: transform .35s var(--spring);
-  }
-  .switch[aria-checked="true"] { background: var(--blue); }
-  .switch[aria-checked="true"]::after { transform: translateX(13px); }
 
-  .offline {
-    position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; padding: 16px;
-    background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .3s;
-  }
-  .offline span { color: var(--muted); }
-  body.is-offline .offline { opacity: 1; pointer-events: auto; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px 0; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
+  h1.word { font-size: 23px; line-height: 31px; }
+  p { margin: 0; }
+  nav { display: flex; gap: 12px; padding-top: 7px; }
+  nav button { padding: 0; opacity: .75; }
+  nav button:disabled { opacity: .4; pointer-events: none; }
+  nav button:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation: none !important; transition: none !important; }
+  .scene { flex: 1; min-height: 44px; position: relative; margin-right: 46px; }
+  .next, .last { position: absolute; bottom: 0; z-index: 1; height: 4px; }
+  .next { width: 26px; height: 7px; margin-left: -13px; background: var(--head); border-radius: 3px 3px 0 0; } /* where it acts */
+  .last { right: 0; background: var(--last); } /* where it acts even if you're busy */
+  .guy { position: absolute; bottom: 4px; z-index: 2; width: 46px; height: 52px; margin-left: -23px; transition: left 1s linear; }
+  .guy svg { display: block; overflow: visible; }
+  .guy .skin { fill: var(--head); }
+  .guy rect.skin { stroke: var(--sky); stroke-width: 2; paint-order: stroke; }
+  .guy .face { fill: var(--face); }
+  .guy .eye { transform-box: fill-box; transform-origin: 50% 70%; transform: scaleY(var(--open, 1)); transition: transform .5s; }
+  .guy.fallen { bottom: -64px; margin-left: 5px; transform: rotate(75deg); }
+
+  .ground {
+    position: relative; margin-right: 46px; padding: 14px 10px 12px 14px; display: flex; align-items: center; gap: 8px;
+    background: var(--ground); color: #fff; border-top-right-radius: 3px;
   }
+  .ground::before { /* studs */
+    content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 4px;
+    background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ground) 5px 14px);
+  }
+  .edge { position: absolute; left: 100%; width: 46px; top: 16px; text-align: center; color: var(--ink); font-size: 12px; line-height: 1.15; }
+  .key { height: 32px; border-radius: 6px; background: rgb(255 255 255 / .16); }
+  .key:hover { background: rgb(255 255 255 / .26); }
+  .key:active { transform: translateY(1px); }
+  .key svg { width: 14px; height: 14px; display: block; margin: auto; fill: currentColor; }
+  #nudge { flex: 1; min-width: 88px; background: #fff; color: #14213f; font-weight: 600; font-size: 14px; }
+  #nudge:hover { background: #e6efff; }
+  #nudge:disabled { background: rgb(255 255 255 / .16); color: rgb(255 255 255 / .75); cursor: default; }
+  #pause { width: 34px; padding: 0; }
+  #stealth { display: flex; align-items: center; gap: 7px; padding: 0 9px; }
+  #stealth i { width: 24px; height: 14px; border-radius: 7px; background: rgb(255 255 255 / .3); padding: 2px; }
+  #stealth i::after { content: ""; display: block; width: 10px; height: 10px; border-radius: 3px; background: #fff; transition: transform .2s; }
+  #stealth[aria-checked="true"] i { background: #fff; }
+  #stealth[aria-checked="true"] i::after { background: var(--ground); transform: translateX(10px); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <span class="status" id="status" data-tone="idle" role="status">…</span>
-  <span class="count" id="count"></span>
+  <div role="status"><h1 id="title" class="word">&nbsp;</h1><p id="detail"></p></div>
+  <nav>
+    <button id="settings" type="button">Settings</button>
+    <button id="quit" type="button" hidden>Quit</button>
+  </nav>
 </header>
 
-<div class="next" aria-live="polite"><span id="label">&nbsp;</span><b id="value"></b></div>
-<div class="track" id="track" role="progressbar" aria-label="Time before Roblox kicks you" aria-valuemin="0" aria-valuemax="1200">
-  <div class="kick" id="kick"></div><div class="fill" id="fill"></div><div class="marker" id="marker"></div>
+<div class="scene" id="scene" role="img"><div class="last" id="last"></div><div class="next" id="next"></div></div>
+
+<div class="ground">
+  <button class="key" id="nudge" type="button">Act now</button>
+  <button class="key" id="pause" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="pause-icon" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+  <button class="key" id="stealth" type="button" role="switch" title="Roblox stays invisible while RAFK presses its keys"><i></i>Stealth</button>
+  <span class="edge" id="edge">Kick<br>20 min</span>
 </div>
-<div class="legend"><span id="idle">&nbsp;</span><span>kick at 20 min</span></div>
-
-<div class="row">
-  <button class="btn primary" id="nudge" type="button">
-    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 1 3 9h4l-1 6 6-8H8l1-6Z" fill="currentColor"/></svg>
-    <span>Act now</span>
-  </button>
-  <button class="btn square" id="pause" type="button">
-    <svg viewBox="0 0 16 16" aria-hidden="true" id="pause-ico" fill="currentColor"></svg>
-  </button>
-</div>
-
-<footer>
-  <label id="stealth-row"><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Stealth mode</label>
-  <button class="link" id="settings" type="button">Settings</button>
-  <button class="link" id="quit" type="button" hidden>Quit RAFK</button>
-</footer>
-
-<div class="offline" role="alert"><strong>RAFK is not running</strong><span>Start RAFK again</span></div>
 
 <script>
 const $ = (id) => document.getElementById(id);
+const PAUSE = "M4 3h3v10H4zM9 3h3v10H9z";
+const PLAY = "M5 2.5v11l8.5-5.5z";
+const GUY = `<svg viewBox="0 0 32 36" aria-hidden="true">
+  <g transform="rotate(8 16 16)"><rect class="skin" x="2" y="2" width="28" height="28" rx="7"/>
+  <rect class="face eye" x="9" y="8.5" width="4.5" height="9" rx="2.2"/><rect class="face eye" x="18.5" y="8.5" width="4.5" height="9" rx="2.2"/>
+  <rect class="face" x="11" y="21.5" width="10" height="2.8" rx="1.4"/></g><path class="skin" d="M9 29h5v7H9zM18 29h5v7h-5z"/></svg>`;
+const START = 37; // px: the first head lines up with the text
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const guys = new Map();
 let state = null;
 let nudgeWait = null;
+let notice = null;
 
 const clock = (s) => {
   s = Math.max(0, Math.round(s));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-const PAUSE = `<rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/>`;
-const PLAY = `<path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.5-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z"/>`;
 
-// The window closest to the kick drives the display.
-const pick = (s) => [...s.windows].sort((a, b) => b.elapsed - a.elapsed)[0];
+// [tone, title, detail]. The window closest to the kick decides.
+function describe(s) {
+  const w = [...s.windows].sort((a, b) => b.elapsed - a.elapsed)[0];
+  const again = "Starting your game again";
+  if (s.paused) return ["paused", "Paused", s.hotkey ? `${s.hotkey} to resume` : "RAFK won't act"];
+  if (s.needs_setup) return ["error", "Setup needed", s.platform === "macos" ? "Allow it in Accessibility settings" : "Run rafk --list to see what's missing"];
+  if (s.disconnected) return ["error", "Disconnected", s.place_id ? again : "Reconnect in the Roblox window"];
+  if (!w) return s.place_id ? ["idle", "Roblox is closed", again] : ["idle", "Open Roblox", "Then leave, RAFK takes over"];
+  if (w.hung) return ["error", "Roblox froze", s.place_id ? "Restarting it if it stays frozen" : "Close it and open it again"];
+  if (w.focused && w.elapsed < 5) return ["active", "You're playing", "RAFK stays out of your way"];
+  if (w.elapsed < w.interval) return ["active", clock(w.interval - w.elapsed), "until the next action"];
+  return ["active", clock(s.force_after - w.elapsed), "or sooner, when you step away"];
+}
 
-// [label, value]: a countdown with its label, or a single phrase (value null).
-function headline(s, w) {
-  if (s.paused) return ["Paused", null];
-  if (s.needs_setup) return ["Setup needed, see RAFK's log", null];
-  if (s.disconnected) return [s.place_id ? "Disconnected, rejoining…" : "Disconnected", null];
-  if (!w) return [s.place_id ? "Rejoin scheduled" : "Open Roblox", null];
-  if (w.hung) return ["Roblox is not responding", null];
-  if (w.focused && w.elapsed < 5) return ["You're playing", null];
-  const left = w.interval - w.elapsed;
-  if (left > 0) return ["Next action in", clock(left)];
-  return ["Forced in", clock(s.force_after - w.elapsed)];
+function drawGuys(s, acted) {
+  const ids = new Set(s.windows.map((w) => w.id));
+  for (const [id, guy] of guys) if (!ids.has(id)) { guy.remove(); guys.delete(id); }
+  s.windows.forEach((w, i) => {
+    let guy = guys.get(w.id);
+    if (!guy) {
+      guy = document.createElement("div");
+      guy.innerHTML = GUY;
+      guys.set(w.id, guy);
+      $("scene").append(guy);
+    }
+    const before = guy.offsetLeft;
+    guy.className = s.disconnected ? "guy fallen" : "guy";
+    // Paused, RAFK doesn't know how long you've been away: asleep at the start.
+    const gone = s.disconnected ? 1 : s.paused ? 0 : Math.min(1, w.elapsed / s.kick);
+    guy.style.left = `calc(${START + i * 14}px + (100% - ${START + i * 14}px) * ${gone})`;
+    guy.style.zIndex = 2 + Math.round(w.elapsed); // the closest to the kick in front
+    guy.style.setProperty("--open", s.paused ? .28 : 1 - .6 * Math.min(1, w.elapsed / w.interval));
+    if (acted && w.elapsed < 5 && !still.matches && !s.disconnected) {
+      guy.style.transition = "none";
+      const back = before - guy.offsetLeft;
+      guy.animate([
+        { transform: `translate(${back}px, 0)`, easing: "ease-out" },
+        { transform: `translate(${back / 2}px, -30px)`, easing: "ease-in" },
+        { transform: "none" },
+      ], 650).onfinish = () => { guy.style.transition = ""; };
+    }
+  });
 }
 
 function render(s) {
-  const prev = state;
+  const acted = state !== null && s.nudges > state.nudges;
   state = s;
-  document.body.classList.remove("is-offline");
-
-  const status = $("status");
-  const [tone, text] = s.paused ? ["paused", "Paused"] : s.disconnected ? ["error", "Disconnected"]
-    : s.windows.length ? ["active", "Active"] : ["idle", "Waiting"];
-  status.dataset.tone = tone;
-  status.textContent = text;
-
-  const w = pick(s);
-  const [label, value] = headline(s, w);
-  const v = $("value");
-  if (prev && v.dataset.label !== label) { v.classList.remove("swap"); void v.offsetWidth; v.classList.add("swap"); }
-  v.dataset.label = label;
-  $("label").textContent = value ? label : "";
-  v.textContent = value ?? label;
-  v.classList.toggle("word", !value);
-
-  const pct = (x) => `${Math.min(100, (x / s.kick) * 100)}%`;
-  const elapsed = w ? w.elapsed : 0;
-  $("kick").style.width = `${100 - (s.force_after / s.kick) * 100}%`;
-  $("fill").style.width = pct(elapsed);
-  $("fill").style.setProperty("--tone", !w ? "var(--line)"
-    : elapsed >= s.force_after ? "var(--red)" : elapsed >= w.interval ? "var(--amber)" : "var(--blue)");
-  $("marker").style.left = w ? pct(w.interval) : "-4px";
-  $("track").setAttribute("aria-valuenow", Math.round(elapsed));
-  $("idle").textContent = w ? `idle for ${Math.floor(elapsed / 60)} min` : "no Roblox window";
-
-  const n = `${s.nudges} action${s.nudges === 1 ? "" : "s"}${s.windows.length > 1 ? `, ${s.windows.length} windows` : ""}`;
-  const count = $("count");
-  if (count.textContent !== n) {
-    count.innerHTML = `<span>${n}</span>`;
-    if (prev) count.firstChild.classList.add("bump");
+  let [tone, title, detail] = describe(s);
+  if (notice && Date.now() < notice.until) detail = notice.text;
+  if (document.documentElement.dataset.tone !== tone) {
+    document.documentElement.dataset.tone = tone;
+    // The title bar takes the color of the sky.
+    document.querySelector("[name=theme-color]").content = getComputedStyle(document.documentElement).getPropertyValue("--sky").trim();
   }
+  $("title").textContent = title;
+  $("title").className = /^\d/.test(title) ? "" : "word";
+  $("detail").textContent = detail;
 
-  const pause = $("pause");
-  const pauseLabel = s.paused ? "Resume" : "Pause";
-  if (pause.getAttribute("aria-label") !== pauseLabel) {
-    pause.setAttribute("aria-label", pauseLabel);
-    pause.title = s.hotkey ? `${pauseLabel} (${s.hotkey})` : pauseLabel;
-    $("pause-ico").innerHTML = s.paused ? PLAY : PAUSE;
-  }
+  drawGuys(s, acted);
+  const first = s.windows[0];
+  $("next").hidden = !first || s.paused || s.disconnected;
+  if (first) $("next").style.left = `calc(${START}px + (100% - ${START}px) * ${first.interval / s.kick})`;
+  $("last").style.width = `${(1 - s.force_after / s.kick) * 100}%`;
+  $("edge").hidden = s.disconnected && s.windows.length > 0;
+  const count = `${s.nudges} action${s.nudges === 1 ? "" : "s"} so far`;
+  $("scene").title = count;
+  $("scene").setAttribute("aria-label", s.windows.map((w) => `Away for ${Math.floor(w.elapsed / 60)} of 20 minutes`).concat(count).join(", "));
+
+  const label = s.paused ? "Resume" : "Pause";
+  $("pause").setAttribute("aria-label", label);
+  $("pause").title = s.hotkey ? `${label} (${s.hotkey})` : label;
+  $("pause-icon").setAttribute("d", s.paused ? PLAY : PAUSE);
   $("stealth").setAttribute("aria-checked", String(s.stealth));
-  $("stealth-row").hidden = !s.can_hide;
+  $("stealth").hidden = !s.can_hide;
   $("quit").hidden = s.platform === "windows";  // the tray icon has it there
-  if (nudgeWait && (s.nudges > nudgeWait.count || Date.now() > nudgeWait.until)) finishNudge(s.nudges > nudgeWait.count);
+
+  if (nudgeWait && (s.nudges > nudgeWait.count || Date.now() > nudgeWait.until)) {
+    if (s.nudges === nudgeWait.count) say("Roblox didn't take it, try again");
+    nudgeWait = null;
+  }
+  $("nudge").disabled = !s.windows.length || nudgeWait !== null;
+  $("nudge").textContent = nudgeWait ? "Acting…" : "Act now";
+}
+
+function say(text) {
+  notice = { text, until: Date.now() + 6000 };
+  $("detail").textContent = text;
+}
+
+function offline() {
+  state = null;
+  document.documentElement.dataset.tone = "idle";
+  $("title").className = "word";
+  $("title").textContent = "RAFK is closed";
+  $("detail").textContent = "Start it again to stay in game";
+  for (const guy of guys.values()) guy.remove();
+  guys.clear();
+  $("next").hidden = true;
+  for (const button of document.querySelectorAll("button")) button.disabled = true;
+}
+
+async function ask(path, options) {
+  try {
+    const answer = await fetch(path, options);
+    if (!answer.ok) return false;
+    const s = await answer.json();
+    for (const button of document.querySelectorAll("button")) button.disabled = false;
+    render(s);
+    return true;
+  } catch {
+    offline();
+    return false;
+  }
 }
 
 async function poll() {
-  try {
-    render(await (await fetch("/api/state", { cache: "no-store" })).json());
-  } catch {
-    document.body.classList.add("is-offline");
-  }
+  await ask("/api/state", { cache: "no-store" });
   setTimeout(poll, 1000);
 }
 
-async function act(action) {
-  try {
-    const r = await fetch(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } });
-    if (r.ok) render(await r.json());
-  } catch {
-    document.body.classList.add("is-offline");
-  }
-}
-
-function finishNudge(ok) {
-  const btn = $("nudge");
-  btn.setAttribute("aria-busy", "false");
-  btn.querySelector("span").textContent = ok ? "Done" : "No game open";
-  nudgeWait = null;
-  setTimeout(() => { btn.querySelector("span").textContent = "Act now"; }, 1500);
-}
+const act = (action) => ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } });
 
 $("nudge").addEventListener("click", () => {
-  if (!state) return;
-  const btn = $("nudge");
-  btn.setAttribute("aria-busy", "true");
-  btn.querySelector("span").textContent = "Working…";
   nudgeWait = { count: state.nudges, until: Date.now() + 4000 };
   act("nudge");
 });
 $("pause").addEventListener("click", () => act("pause"));
 $("stealth").addEventListener("click", () => act("stealth"));
-$("settings").addEventListener("click", () => act("settings"));
 $("quit").addEventListener("click", () => act("quit"));
+$("settings").addEventListener("click", async () => {
+  if (await act("settings")) say("Save, then restart RAFK to apply");
+});
 
 poll();
 </script>

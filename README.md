@@ -43,8 +43,9 @@ programme envoyer des touches à un autre.
   (testé : touches et molette envoyées en arrière-plan sont ignorées). RAFK le
   lui donne ~0,3 s, mais la fenêtre reste transparente pendant ce temps : pas
   de flash à l'écran.
-- **Tableau de bord** : un petit panneau avec la prochaine action, la jauge du
-  kick et les boutons agir, pause et quitter.
+- **Tableau de bord** : un petit panneau où ta tête de bloc avance vers le bord de la
+  plateforme, le kick à 20 min. À chaque action, elle saute et revient au départ. Une tête
+  par fenêtre Roblox ; le ciel change de couleur en pause ou si tu es déconnecté.
 - **Icône dans la zone de notification** (Windows, la petite flèche de la barre
   des tâches) : clic gauche pour ouvrir le tableau de bord au-dessus
   de l'horloge, clic droit pour agir, mettre en pause ou quitter. L'icône ferme
