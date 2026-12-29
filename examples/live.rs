@@ -125,8 +125,12 @@ fn run(folder: &Path) -> Vec<String> {
         sleep(3.0);
         sys::focus_window(user_pid.into());
     }
-    wait(15.0, || ![0, game.id].contains(&sys::foreground_window()));
-    sleep(2.0);
+    // For 2 s in a row: while it opens, GNOME has moments with no X11 window in front.
+    let mut steady = 0;
+    wait(LATE, || {
+        steady = if [0, game.id].contains(&sys::foreground_window()) { 0 } else { steady + 1 };
+        steady > 20
+    });
     let user = sys::foreground_window();
     t.check(&format!("sees the user's window in front ({user}, game {})", game.id), ![0, game.id].contains(&user));
     t.check("no problem reported", sys::problems(false).is_empty());
