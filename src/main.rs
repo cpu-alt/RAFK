@@ -103,7 +103,7 @@ fn run(cfg: Config, open: bool) -> u8 {
     }
     sys::catch_signals();
     let app = App::new(cfg);
-    if app.cfg.dashboard {
+    if app.cfg().dashboard {
         if let Err(e) = dashboard::start(&app, port) {
             sys::fatal(&format!("The dashboard port {port} can't be used ({e}): change dashboard_port in config.toml."));
             return 3;
@@ -115,12 +115,7 @@ fn run(cfg: Config, open: bool) -> u8 {
     #[cfg(windows)] // elsewhere the dashboard has its own Quit button
     let tray = rafk::tray::start(&app, port);
     sys::problems(true); // macOS asks for its permission; the main loop logs what's missing
-    if app.cfg.prevent_sleep {
-        sys::prevent_sleep(true);
-    }
-    if !app.cfg.pause_hotkey.is_empty() {
-        hotkey::listen(&app);
-    }
+    hotkey::listen(&app, &app.cfg().pause_hotkey);
     Loop::new(&app).run();
     #[cfg(windows)]
     rafk::tray::stop(tray);

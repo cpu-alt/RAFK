@@ -2,6 +2,7 @@
 //! XWayland windows, which is how RAFK reaches Sober on GNOME and KDE.
 use std::collections::HashMap;
 use std::error::Error;
+use std::os::fd::AsRawFd;
 use std::sync::Mutex;
 use std::sync::mpsc::Sender;
 
@@ -159,7 +160,7 @@ impl X11 {
 }
 
 /// Blocks, calling `on_press` at each press of F<number>; an error if another app owns it.
-pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> Res<()> {
+pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), wanted: &dyn Fn() -> bool, ready: Sender<()>) -> Res<()> {
     let conn = X11::connect()?; // its own connection: waiting for events blocks it
     let code = match number {
         1..=10 => 58 + number,
@@ -172,9 +173,14 @@ pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> Res<(
         conn.x.grab_key(false, conn.root, locks, code, GrabMode::ASYNC, GrabMode::ASYNC)?.check()?;
     }
     let _ = ready.send(());
-    loop {
-        if let Event::KeyPress(_) = conn.x.wait_for_event()? {
-            on_press();
+    while wanted() {
+        while let Some(event) = conn.x.poll_for_event()? {
+            if let Event::KeyPress(_) = event {
+                on_press();
+            }
         }
+        let mut socket = libc::pollfd { fd: conn.x.stream().as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        unsafe { libc::poll(&mut socket, 1, 500) }; // an event, or half a second
     }
+    Ok(())
 }

@@ -294,7 +294,7 @@ pub fn idle_seconds() -> f64 {
 }
 
 /// Blocks, calling `on_press` at each press of F<number>; false if another app owns it.
-pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> bool {
+pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), wanted: &dyn Fn() -> bool, ready: Sender<()>) -> bool {
     unsafe {
         // Bound to this thread's message queue; Windows frees it when the thread ends.
         if RegisterHotKey(null_mut(), 1, MOD_NOREPEAT, VK_F1 as u32 + number - 1) == 0 {
@@ -302,7 +302,8 @@ pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> bool 
         }
         let _ = ready.send(());
         let mut message: MSG = zeroed();
-        while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+        SetTimer(null_mut(), 0, 500, None); // wakes the loop up to look at `wanted`
+        while GetMessageW(&mut message, null_mut(), 0, 0) > 0 && wanted() {
             if message.message == WM_HOTKEY {
                 on_press();
             }

@@ -334,9 +334,9 @@ pub fn idle_seconds() -> f64 {
 }
 
 /// Blocks, calling `on_press` at each press of F<number>; false if unavailable.
-pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> bool {
+pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), wanted: &dyn Fn() -> bool, ready: Sender<()>) -> bool {
     // Wayland lets no app listen to the whole keyboard.
-    WAYLAND.is_none() && x11::hotkey_loop(number, on_press, ready).is_ok()
+    WAYLAND.is_none() && x11::hotkey_loop(number, on_press, wanted, ready).is_ok()
 }
 
 // --- The rest ----------------------------------------------------------------------

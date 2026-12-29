@@ -14,14 +14,13 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::app::App;
 use crate::sys::{module, wide};
-use crate::{config, dashboard, lock};
+use crate::{dashboard, lock};
 
 const WM_TRAY: u32 = WM_APP + 1;
 const OPEN: usize = 1;
 const PAUSE: usize = 2;
 const NUDGE: usize = 3;
-const SETTINGS: usize = 4;
-const QUIT: usize = 5;
+const QUIT: usize = 4;
 
 struct Tray {
     app: Arc<App>,
@@ -109,7 +108,6 @@ unsafe fn menu(window: HWND, tray: &Tray) {
         add(OPEN, "Open dashboard");
         add(NUDGE, "Act now");
         add(PAUSE, if tray.app.is_paused() { "Resume" } else { "Pause" });
-        add(SETTINGS, "Settings");
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
         add(QUIT, "Quit RAFK");
         SetMenuDefaultItem(menu, OPEN as u32, 0);
@@ -123,7 +121,6 @@ unsafe fn menu(window: HWND, tray: &Tray) {
             OPEN => dashboard::open(tray.port),
             PAUSE => tray.app.toggle_pause(),
             NUDGE => tray.app.request_nudge(),
-            SETTINGS => config::edit(&tray.app.cfg.path),
             QUIT => tray.app.stop(),
             _ => {}
         }

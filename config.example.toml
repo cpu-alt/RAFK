@@ -1,4 +1,5 @@
-# Réglages de RAFK : enregistre ce fichier, puis quitte et relance RAFK pour les appliquer.
+# Réglages de RAFK. L'essentiel se change dans son panneau (bouton Settings), tout de suite.
+# Ici, il y a tout : enregistre ce fichier, puis quitte et relance RAFK.
 # Tout est optionnel : une ligne absente garde sa valeur par défaut.
 
 # --- Anti-AFK ---------------------------------------------------------------

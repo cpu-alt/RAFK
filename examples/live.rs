@@ -19,6 +19,7 @@ const LATE: f64 = 20.0;
 const LINUX: bool = cfg!(target_os = "linux");
 const MAC: bool = cfg!(target_os = "macos");
 const F8: u16 = if cfg!(windows) { 0x42 } else if MAC { 100 } else { 66 };
+const F9: u16 = if cfg!(windows) { 0x43 } else if MAC { 101 } else { 67 };
 
 /// Everything started here is stopped at the end, whatever happens.
 #[derive(Default)]
@@ -185,9 +186,18 @@ fn run(folder: &Path) -> Vec<String> {
         t.check("idle time drops on input", wait(4.0, || sys::idle_seconds() < 1.5));
     }
 
-    if hotkey::listen(&app) {
+    if hotkey::listen(&app, "F8") {
         let _ = sys::tap(F8, 0.1);
         t.check("F8 pauses", wait(LATE, || app.is_paused()));
+        if app.is_paused() {
+            app.toggle_pause();
+        }
+        t.check("F9 can replace it", hotkey::listen(&app, "F9"));
+        let _ = sys::tap(F8, 0.1);
+        sleep(1.0);
+        t.check("then F8 does nothing", !app.is_paused());
+        let _ = sys::tap(F9, 0.1);
+        t.check("and F9 pauses", wait(LATE, || app.is_paused()));
         if app.is_paused() {
             app.toggle_pause();
         }

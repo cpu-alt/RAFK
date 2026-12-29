@@ -34,8 +34,7 @@
   svg { display: block; }
 
   .app {
-    position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto; padding: 16px;
-    display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; isolation: isolate; height: 100%; max-width: 400px; max-height: 270px; margin: 0 auto;
   }
   .app::after { /* the dial's light, wider than the panel for a browser tab */
     content: ""; position: absolute; inset: -260px; z-index: -2; pointer-events: none;
@@ -48,6 +47,13 @@
     background: radial-gradient(circle, rgb(255 255 255 / .16) .6px, transparent 1px) 4px 4px / 12px 12px;
     mask: radial-gradient(ellipse 250px 190px at 100% 0, #000, transparent);
   }
+  .page {
+    position: absolute; inset: 0; padding: 16px; display: flex; flex-direction: column; justify-content: space-between;
+    transition: translate .5s var(--smooth), scale .5s var(--smooth), opacity .3s, visibility .5s;
+  }
+  .page[inert] { opacity: 0; visibility: hidden; }
+  .home[inert] { translate: -28px; scale: .96; }
+  .settings[inert] { translate: 40px; }
   .top { display: flex; gap: 18px; }
 
   .dial { position: relative; flex: none; width: 136px; height: 136px; }
@@ -126,6 +132,64 @@
   .icon.solid path { transition: d .45s var(--smooth); }
   .glyph .icon { width: 40px; height: 40px; stroke-width: 1.5; }
 
+  .settings { justify-content: flex-start; gap: 8px; }
+  .settings header { display: flex; align-items: center; gap: 10px; }
+  .back { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; color: var(--muted); background: none; transition: background .2s, color .2s, translate .3s var(--smooth); }
+  .back:hover { background: rgb(255 255 255 / .08); color: var(--text); translate: -2px; }
+  .tabs { position: relative; flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 3px; border-radius: 11px; background: rgb(255 255 255 / .055); }
+  .tabs::before {
+    content: ""; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 8px;
+    background: rgb(255 255 255 / .12); box-shadow: 0 1px 4px rgb(0 0 0 / .35), inset 0 1px 0 rgb(255 255 255 / .08);
+    translate: calc(100% * var(--tab)); transition: translate .45s var(--smooth);
+  }
+  .tabs button { position: relative; height: 26px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; transition: color .2s; }
+  .tabs button:hover, .tabs [aria-selected="true"] { color: var(--text); }
+  .rows { display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 50px; }
+  .row + .row { border-top: 1px solid rgb(255 255 255 / .07); }
+  .row > span:first-child { flex: none; }
+  .error { position: absolute; left: 16px; right: 16px; bottom: 12px; padding: 7px 12px; border-radius: 10px; background: #4a1826; color: #ffc2b8; font-size: 12.5px; text-align: center; }
+
+  .switch { position: relative; width: 42px; height: 24px; flex: none; border-radius: 12px; background: rgb(255 255 255 / .14); transition: background .3s, opacity .3s; }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .4);
+    transition: translate .45s var(--spring), width .2s;
+  }
+  .switch[aria-checked="true"] { background: #3a6cff; }
+  .switch[aria-checked="true"]::after { translate: 18px; }
+  .switch:active::after { width: 21px; }
+  .switch[aria-checked="true"]:active::after { translate: 15px; }
+  .switch:disabled { opacity: .4; cursor: default; }
+
+  .field, .select {
+    height: 32px; border: 1px solid var(--line); border-radius: 9px; background: rgb(255 255 255 / .05); color: var(--text); font: inherit; padding: 0 10px;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .field { width: 176px; min-width: 0; text-align: right; user-select: text; }
+  .field::placeholder { color: #7a8499; }
+  .field:hover, .select:hover { background: rgb(255 255 255 / .09); }
+  .field:focus, .select:focus-visible { outline: none; border-color: #5b86ff; box-shadow: 0 0 0 3px rgb(58 108 255 / .28); }
+  .field.shake { animation: shake .4s; border-color: #ff6b81; }
+  @keyframes shake { 20%, 60% { translate: -5px; } 40%, 80% { translate: 5px; } }
+  .select { cursor: pointer; color-scheme: dark; }
+  .select option { background: #1a1e2a; }
+  .text { height: 32px; padding: 0 12px; border-radius: 9px; background: rgb(255 255 255 / .08); font-weight: 600; font-size: 12.5px; transition: background .2s; }
+  .text:hover { background: rgb(255 255 255 / .15); }
+
+  .slide { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 220px; }
+  .slide output { width: 46px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .slide input { flex: 1; min-width: 0; height: 22px; margin: 0; appearance: none; background: none; cursor: pointer; border-radius: 6px; }
+  .slide input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #3a6cff, #56e4ff) 0 / var(--fill) 100% no-repeat, rgb(255 255 255 / .14); }
+  .slide input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, #3a6cff, #56e4ff) 0 / var(--fill) 100% no-repeat, rgb(255 255 255 / .14); }
+  .slide input::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .5); transition: scale .3s var(--spring); }
+  .slide input:active::-webkit-slider-thumb { scale: 1.2; }
+
+  .chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; flex: 1; }
+  .chips button { height: 32px; border-radius: 9px; background: rgb(255 255 255 / .06); color: var(--muted); font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--line); transition: background .25s, color .25s, box-shadow .25s, scale .4s var(--spring); }
+  .chips button:hover { color: var(--text); background: rgb(255 255 255 / .1); }
+  .chips button:active { scale: .94; }
+  .chips [aria-pressed="true"] { color: #fff; background: rgb(58 108 255 / .34); box-shadow: inset 0 0 0 1px rgb(91 134 255 / .8); }
+
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .wave, .flash { display: none; } }
 </style>
 </head>
@@ -136,6 +200,7 @@ const { html, render, useState, useEffect, useRef } = htmPreact;
 
 const ICONS = {
   bolt: "M13 3 5 13.5h6L10 21l8-10.5h-6z",
+  back: "M14.5 6l-6 6 6 6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   cross: "M7 7l10 10M17 7L7 17",
   spin: "M12 4a8 8 0 1 0 8 8",
@@ -231,35 +296,131 @@ function duration(seconds) {
 
 const Row = ({ name, children }) => html`<div><dt>${name}</dt><dd class="in" key=${typeof children === "number" ? children : name}>${children}</dd></div>`;
 
+const Setting = ({ name, children }) => html`<div class="row"><span>${name}</span>${children}</div>`;
+
+const Switch = ({ label, on, ...props }) =>
+  html`<button class="switch" type="button" role="switch" aria-label=${label} aria-checked=${String(on)} ...${props}></button>`;
+
+/** Saves on Enter or when left; Escape gives up. `read` returns undefined for a mistake. */
+function Field({ label, value, placeholder, read, onSave, onMistake }) {
+  const [draft, setDraft] = useState(null); // null: nothing being typed
+  const [wrong, setWrong] = useState(false);
+  const giveUp = useRef(false);
+  const leave = () => {
+    const typed = giveUp.current ? null : draft;
+    giveUp.current = false;
+    setDraft(null);
+    if (typed === null || typed.trim() === value) return;
+    const next = read(typed.trim());
+    if (next !== undefined) return onSave(next);
+    setWrong(true);
+    onMistake();
+  };
+  return html`<input class=${wrong ? "field shake" : "field"} aria-label=${label} placeholder=${placeholder} spellcheck="false" autocomplete="off"
+    value=${draft ?? value} onInput=${(e) => setDraft(e.target.value)} onFocus=${(e) => e.target.select()} onBlur=${leave} onAnimationEnd=${() => setWrong(false)}
+    onKeyDown=${(e) => {
+      if (e.key === "Escape") { e.stopPropagation(); giveUp.current = true; }
+      if (e.key === "Escape" || e.key === "Enter") e.target.blur();
+    }} />`;
+}
+
+function Minutes({ seconds, max, onSave }) {
+  const [draft, setDraft] = useState(null);
+  const least = 2;
+  const most = Math.max(Math.floor(max / 60), Math.round(seconds / 60), least + 1);
+  const value = draft ?? Math.round(seconds / 60);
+  return html`<div class="slide">
+    <input type="range" min=${least} max=${most} value=${value} aria-label="Minutes between actions" aria-valuetext=${`${value} minutes`}
+      style=${{ "--fill": `calc(9px + (100% - 18px) * ${(value - least) / (most - least)})` }}
+      onInput=${(e) => setDraft(+e.target.value)} onChange=${(e) => { onSave(e.target.value * 60); setDraft(null); }} />
+    <output>${value} min</output></div>`;
+}
+
+const ACTIONS = ["jump", "walk", "strafe", "camera", "zoom"];
+const TABS = ["Game", "Actions", "App"];
+const KEYS = Array.from({ length: 12 }, (_, i) => `F${i + 1}`);
+
+/** A game's number, or a link to it. */
+function gameId(text) {
+  if (!text) return null;
+  const id = /^(\d+)$|\/games\/(\d+)|[?&]placeId=(\d+)/i.exec(text)?.slice(1).find(Boolean);
+  return Number(id) > 0 ? Number(id) : undefined;
+}
+
+function Settings({ s, open, error, save, fail, onClose, onFile }) {
+  const [tab, setTab] = useState(0);
+  const now = s.settings;
+  const toggle = (name) => {
+    const actions = now.actions.includes(name) ? now.actions.filter((a) => a !== name) : [...now.actions, name];
+    if (actions.length) save({ actions });
+    else fail("Keep at least one");
+  };
+  useEffect(() => {
+    const onKey = (e) => { if (open && e.key === "Escape") onClose(); };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [open]);
+  const pages = [
+    html`<${Setting} name="Game"><${Field} label="Game to rejoin" value=${String(now.place_id ?? "")} placeholder="ID or link" read=${gameId}
+        onSave=${(place_id) => save({ place_id })} onMistake=${() => fail("Not a Roblox game")} /><//>
+      <${Setting} name="Auto-rejoin"><${Switch} label="Auto-rejoin" on=${now.auto_rejoin && now.place_id !== null} disabled=${now.place_id === null}
+        onClick=${() => save({ auto_rejoin: !now.auto_rejoin })} /><//>
+      <${Setting} name="Discord alerts">${now.discord
+        ? html`<button class="text" type="button" onClick=${() => save({ discord_webhook: "" })}>Disconnect</button>`
+        : html`<${Field} label="Discord webhook" value="" placeholder="Webhook link" read=${(url) => url} onSave=${(discord_webhook) => save({ discord_webhook })} />`}<//>`,
+    html`<${Setting} name="Every"><${Minutes} seconds=${now.interval_seconds} max=${now.interval_max} onSave=${(interval_seconds) => save({ interval_seconds })} /><//>
+      <div class="row"><div class="chips" role="group" aria-label="Actions">${ACTIONS.map((name) => html`<button type="button" key=${name}
+        aria-pressed=${String(now.actions.includes(name))} onClick=${() => toggle(name)}>${name[0].toUpperCase() + name.slice(1)}</button>`)}</div></div>
+      ${s.can_hide && html`<${Setting} name="Stealth"><${Switch} label="Stealth" on=${s.stealth} onClick=${() => save({ stealth: !s.stealth })} /><//>`}`,
+    html`<${Setting} name="Pause key"><select class="select" aria-label="Pause key" value=${now.pause_hotkey} onChange=${(e) => save({ pause_hotkey: e.target.value })}>
+        <option value="">Off</option>${[...new Set([...KEYS, now.pause_hotkey])].filter(Boolean).map((key) => html`<option value=${key} key=${key}>${key}</option>`)}</select><//>
+      <${Setting} name="Keep PC awake"><${Switch} label="Keep PC awake" on=${now.prevent_sleep} onClick=${() => save({ prevent_sleep: !now.prevent_sleep })} /><//>
+      <${Setting} name="Advanced"><button class="text" type="button" onClick=${onFile}>Open file</button><//>`,
+  ];
+  return html`<section class="page settings" inert=${!open} aria-label="Settings">
+    <header>
+      <button class="back" type="button" aria-label="Back" onClick=${onClose}><${Icon} name="back" /></button>
+      <div class="tabs" role="tablist" style=${{ "--tab": tab }}>${TABS.map((name, i) => html`<button type="button" role="tab" key=${name}
+        aria-selected=${String(i === tab)} onClick=${() => setTab(i)}>${name}</button>`)}</div>
+    </header>
+    <div class="rows in" role="tabpanel" aria-label=${TABS[tab]} key=${tab}>${pages[tab]}</div>
+    ${error && html`<div class="error in" role="alert">${error}</div>`}
+  </section>`;
+}
+
 const MAIN = { ready: ["bolt", "Act now"], busy: ["spin", "Acting"], done: ["check", "Done"], failed: ["cross", "Failed"] };
 
 function App() {
   const [s, setState] = useState(undefined);
-  const [saved, setSaved] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState(null);
   const [main, setMain] = useState("ready");
   const clicks = useRef({ last: 0, pending: 0 });
   const wait = useRef(null);
 
   const ask = async (path, options, isCurrent) => {
     let state = null;
-    let ok = false;
     try {
       const answer = await fetch(path, options);
-      ok = answer.ok;
-      state = ok ? await answer.json() : undefined;
+      if (!answer.ok) return setError((await answer.text()) || "Failed");
+      state = await answer.json();
     } catch { /* RAFK is gone */ }
-    if (state !== undefined && isCurrent()) setState(state);
-    return ok;
+    if (isCurrent()) setState(state);
   };
   // A click shows at once. Until RAFK has answered it, what the polls read is out of date.
-  const act = async (action, change) => {
+  const act = async (action, change, body) => {
     const now = clicks.current;
     const id = ++now.last;
     now.pending++;
-    if (change) setState((old) => old && { ...old, ...change });
-    const ok = await ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" } }, () => id === now.last);
+    if (change) setState((old) => old && change(old));
+    await ask(`/api/${action}`, { method: "POST", headers: { "X-RAFK": "1" }, body: body && JSON.stringify(body) }, () => id === now.last);
     now.pending--;
-    return ok;
+  };
+  const save = (changes) => {
+    setError(null);
+    const { stealth, discord_webhook, ...settings } = changes;
+    if (discord_webhook === "") settings.discord = false; // a new one only shows once RAFK accepts it
+    act("settings", (old) => ({ ...old, stealth: stealth ?? old.stealth, settings: { ...old.settings, ...settings } }), changes);
   };
 
   useEffect(() => {
@@ -288,10 +449,10 @@ function App() {
     return () => clearTimeout(timer);
   }, [main]);
   useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(setSaved, 5000, false);
+    if (!error) return;
+    const timer = setTimeout(setError, 3000, null);
     return () => clearTimeout(timer);
-  }, [saved]);
+  }, [error]);
 
   const view = describe(s);
   useEffect(() => { document.documentElement.dataset.tone = view.tone; }, [view.tone]);
@@ -302,11 +463,10 @@ function App() {
     setMain("busy");
     act("nudge");
   };
-  const settings = async () => setSaved(await act("settings"));
-  const fact = saved ? ["To apply", "restart"] : view.fact;
+  const fact = view.fact;
   const [icon, label] = MAIN[main];
 
-  return html`<main class="app">
+  return html`<main class="app"><section class="page home" inert=${open && s !== null} aria-label="RAFK">
     <div class="top">
       <${Dial} view=${view} s=${s} />
       <div class="info">
@@ -321,12 +481,13 @@ function App() {
     <div class="bar">
       <button class="btn main" type="button" onClick=${nudge} disabled=${!s?.windows.length} aria-busy=${String(main === "busy")}>
         <span class="in" key=${icon}><${Icon} name=${icon} /></span>${label}</button>
-      <${Button} label=${s?.paused ? "Resume" : "Pause"} disabled=${!s} onClick=${() => act("pause", { paused: !s.paused })}><${PauseIcon} play=${s?.paused} /><//>
+      <${Button} label=${s?.paused ? "Resume" : "Pause"} disabled=${!s} onClick=${() => act("pause", (old) => ({ ...old, paused: !old.paused }))}><${PauseIcon} play=${s?.paused} /><//>
       ${s?.can_hide && html`<${Button} label="Stealth" role="switch" aria-checked=${String(s.stealth)} class=${s.stealth ? "btn on" : "btn"}
-        onClick=${() => act("stealth", { stealth: !s.stealth })}><${Icon} name="ghost" /><//>`}
-      <${Button} label="Settings" disabled=${!s} onClick=${settings}><${Icon} name="sliders" /><//>
+        onClick=${() => save({ stealth: !s.stealth })}><${Icon} name="ghost" /><//>`}
+      <${Button} label="Settings" disabled=${!s} onClick=${() => setOpen(true)}><${Icon} name="sliders" /><//>
       ${s && s.platform !== "windows" && html`<${Button} label="Quit" onClick=${() => act("quit")}><${Icon} name="power" /><//>`}
-    </div>
+    </div></section>
+    ${s && html`<${Settings} s=${s} open=${open} error=${error} save=${save} fail=${setError} onClose=${() => setOpen(false)} onFile=${() => act("file")} />`}
   </main>`;
 }
 

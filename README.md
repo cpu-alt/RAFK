@@ -129,11 +129,12 @@ sur macOS, `./rafk` sous Linux).
 
 L'ID du jeu est le nombre dans l'URL : `roblox.com/games/`**`920587237`**`/...`
 
-Pour changer les réglages, clique sur « Settings » (tableau de bord ou menu de l'icône) :
-chaque option y est expliquée. Enregistre, puis relance RAFK. Pour que le jeu soit relancé
-tout seul, c'est `place_id`.
+Pour changer les réglages, clique sur « Settings » dans le tableau de bord : tout
+s'applique et s'enregistre aussitôt. Pour que le jeu soit relancé tout seul, colle son
+lien ou son ID dans « Game ».
 
-Le fichier est le même que [`config.example.toml`](config.example.toml). RAFK
+Les options plus rares sont dans le fichier (App > « Open file »), chacune expliquée comme
+dans [`config.example.toml`](config.example.toml) : enregistre-le, puis relance RAFK. Il
 lit `config.toml` dans le dossier courant, sinon dans le sien : `%LOCALAPPDATA%\RAFK`
 (Windows), `~/Library/Application Support/RAFK` (macOS) ou `~/.local/share/rafk` (Linux).
 Son journal, `rafk.log`, est dans ce même dossier.

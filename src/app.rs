@@ -2,17 +2,17 @@
 use std::collections::{BTreeMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, Thread};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::config::{Config, ROBLOX_KICK_SECONDS};
+use crate::config::{self, Config, ROBLOX_KICK_SECONDS};
 use crate::logwatch::LogWatcher;
 use crate::roblox::{self, GameWindow};
 use crate::scheduler::{Decision, Situation, backoff, decide};
-use crate::{actions, lock, notify, now, random, sleep, sys};
+use crate::{actions, hotkey, lock, notify, now, random, sleep, sys};
 
 const TICK: Duration = Duration::from_secs(1);
 /// Line Roblox writes once connected to a game server, also after "Reconnect" in
@@ -50,8 +50,9 @@ struct View {
 
 /// The part shared with the dashboard, the tray icon and the hotkey.
 pub struct App {
-    pub cfg: Config,
-    pub stealth: AtomicBool,
+    cfg: RwLock<Arc<Config>>,
+    /// Held while a setting changes: one at a time.
+    changing: Mutex<()>,
     paused: AtomicBool,
     stopping: AtomicBool,
     nudge_requested: AtomicBool,
@@ -63,8 +64,8 @@ pub struct App {
 impl App {
     pub fn new(cfg: Config) -> Arc<Self> {
         Arc::new(Self {
-            stealth: AtomicBool::new(cfg.stealth),
-            cfg,
+            cfg: RwLock::new(Arc::new(cfg)),
+            changing: Mutex::default(),
             paused: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
             nudge_requested: AtomicBool::new(false),
@@ -72,6 +73,42 @@ impl App {
             view: Mutex::default(),
             looper: Mutex::default(),
         })
+    }
+
+    /// The settings as they are now: they can change at any time.
+    pub fn cfg(&self) -> Arc<Config> {
+        self.cfg.read().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Applies settings right away and writes them to config.toml. All or nothing.
+    pub fn change(self: &Arc<Self>, changes: &serde_json::Map<String, Value>) -> Result<(), String> {
+        let _one_at_a_time = lock(&self.changing);
+        let old = self.cfg();
+        let (text, mut new) = config::change(&old.path, changes)?;
+        new.path = old.path.clone();
+        if !changes.contains_key("place_id") {
+            new.place_id = old.place_id; // --place isn't in the file
+        }
+        let new_key = new.pause_hotkey != old.pause_hotkey;
+        if new_key && !hotkey::listen(self, &new.pause_hotkey) {
+            hotkey::listen(self, &old.pause_hotkey);
+            return Err(format!("{} is not available", new.pause_hotkey));
+        }
+        if let Err(e) = config::save(&old.path, &text) {
+            if new_key {
+                hotkey::listen(self, &old.pause_hotkey);
+            }
+            warning!("Réglages non enregistrés ({} : {e})", old.path.display());
+            return Err("Can't write config.toml".into());
+        }
+        let new_webhook = new.discord_webhook != old.discord_webhook;
+        *self.cfg.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(new);
+        info!("Réglages modifiés : {}", changes.keys().cloned().collect::<Vec<_>>().join(", "));
+        if new_webhook {
+            self.notify("🔔 RAFK connecté");
+        }
+        self.wake();
+        Ok(())
     }
 
     pub fn is_paused(&self) -> bool {
@@ -82,14 +119,9 @@ impl App {
         if self.paused.fetch_xor(true, Relaxed) {
             info!("▶ Reprise");
         } else {
-            info!("⏸ Pause (appuie encore sur {} pour reprendre)", self.cfg.pause_hotkey);
+            info!("⏸ Pause (appuie encore sur {} pour reprendre)", self.cfg().pause_hotkey);
         }
         self.wake();
-    }
-
-    pub fn toggle_stealth(&self) {
-        let was_on = self.stealth.fetch_xor(true, Relaxed);
-        info!("Mode invisible {}", if was_on { "désactivé" } else { "activé" });
     }
 
     /// The main loop runs the action on its next tick.
@@ -122,7 +154,7 @@ impl App {
     }
 
     fn notify(&self, message: &str) {
-        notify::send(&self.cfg.discord_webhook, message);
+        notify::send(&self.cfg().discord_webhook, message);
     }
 
     fn summary(&self) -> String {
@@ -133,6 +165,7 @@ impl App {
 
     /// State for the dashboard.
     pub fn snapshot(&self) -> Value {
+        let cfg = self.cfg();
         let (now, foreground, view) = (now(), sys::foreground_window(), lock(&self.view).clone());
         let windows = view.windows.iter().map(|(id, w)| {
             json!({
@@ -149,15 +182,27 @@ impl App {
             "version": crate::VERSION,
             "platform": std::env::consts::OS,
             "paused": self.is_paused(),
-            "stealth": self.stealth.load(Relaxed) && sys::can_hide(),
+            "stealth": cfg.stealth && sys::can_hide(),
             "can_hide": sys::can_hide(),
-            "hotkey": self.cfg.pause_hotkey,
+            "hotkey": cfg.pause_hotkey,
             "uptime": now - self.started,
             "nudges": view.nudges,
             "relaunches": view.relaunches,
             "kick": ROBLOX_KICK_SECONDS,
-            "force_after": self.cfg.force_after_seconds,
-            "place_id": self.cfg.place_id,
+            "force_after": cfg.force_after_seconds,
+            "place_id": cfg.rejoin(),
+            "settings": {
+                "place_id": cfg.place_id,
+                "auto_rejoin": cfg.auto_rejoin,
+                "interval_seconds": cfg.interval_seconds,
+                // Roblox can miss an action: past this, the next one would come too late.
+                "interval_max": cfg.force_after_seconds.min(ROBLOX_KICK_SECONDS / 2.0) - cfg.jitter_seconds,
+                "actions": cfg.actions,
+                "pause_hotkey": cfg.pause_hotkey,
+                "prevent_sleep": cfg.prevent_sleep,
+                // The address is a secret: the page only needs to know that there is one.
+                "discord": !cfg.discord_webhook.trim().is_empty(),
+            },
             "disconnected": view.disconnected,
             "needs_setup": view.needs_setup,
             "windows": windows.collect::<Vec<_>>(),
@@ -205,6 +250,9 @@ pub struct Loop {
     view: View,
     idle: UserIdle,
     killed: HashSet<u32>,
+    awake: bool,
+    /// Interval and jitter the windows' next actions were drawn with.
+    pace: (f64, f64),
     no_window_since: Option<f64>,
     next_launch_at: f64,
     launch_attempts: u32,
@@ -220,12 +268,14 @@ impl Loop {
     /// `find` lists the game windows (the live check only wants to see its own).
     pub fn with_finder(app: &Arc<App>, find: Finder) -> Self {
         Self {
-            logwatch: app.cfg.detect_disconnect.then(|| Self::log_watcher(&app.cfg, &sys::log_dir())),
+            logwatch: app.cfg().detect_disconnect.then(|| Self::log_watcher(&app.cfg(), &sys::log_dir())),
             app: app.clone(),
             find,
             view: View::default(),
             idle: UserIdle::new(now(), sys::idle_seconds()),
             killed: HashSet::new(),
+            awake: false,
+            pace: (app.cfg().interval_seconds, app.cfg().jitter_seconds),
             no_window_since: None,
             next_launch_at: f64::NEG_INFINITY,
             launch_attempts: 0,
@@ -239,28 +289,29 @@ impl Loop {
     }
 
     fn find(&self) -> Vec<GameWindow> {
-        (self.find)(&self.app.cfg.process_names)
+        (self.find)(&self.app.cfg().process_names)
     }
 
     /// Blocks until `App::stop` or a signal.
     pub fn run(&mut self) {
         let app = self.app.clone();
-        let hotkey = &app.cfg.pause_hotkey;
+        let cfg = app.cfg();
+        let hotkey = &cfg.pause_hotkey;
         info!(
             "Anti-AFK actif : action toutes les ~{}s ({}){}. Pour arrêter : « Quit RAFK » ou rafk --quit",
-            app.cfg.interval_seconds,
-            app.cfg.actions.join(", "),
+            app.cfg().interval_seconds,
+            app.cfg().actions.join(", "),
             if hotkey.is_empty() { String::new() } else { format!(", {hotkey} pour pause") },
         );
         app.notify("🟢 RAFK démarré");
         *lock(&app.looper) = Some(thread::current());
-        if let Some(place) = app.cfg.place_id
+        if let Some(place) = app.cfg().place_id
             && self.find().is_empty()
         {
             roblox::launch_place(place);
             // Give it time to open before the watchdog launches it again.
             self.no_window_since = Some(now());
-            self.next_launch_at = now() + app.cfg.launch_wait_seconds;
+            self.next_launch_at = now() + app.cfg().launch_wait_seconds;
         }
         while !app.is_stopping() {
             // RAFK runs unattended for hours: one bad tick must not end it. The panic hook logs it.
@@ -275,7 +326,23 @@ impl Loop {
         app.notify(&format!("🔴 RAFK arrêté — {summary}"));
     }
 
+    /// The settings that aren't simply read when needed.
+    fn follow_settings(&mut self) {
+        let cfg = self.app.cfg();
+        if self.awake != cfg.prevent_sleep {
+            self.awake = cfg.prevent_sleep;
+            sys::prevent_sleep(self.awake); // from this thread: on Windows it lasts as long as it does
+        }
+        let pace = (cfg.interval_seconds, cfg.jitter_seconds);
+        if self.pace != pace {
+            self.pace = pace;
+            let intervals: Vec<f64> = self.view.windows.iter().map(|_| self.interval()).collect();
+            self.view.windows.values_mut().zip(intervals).for_each(|(w, interval)| w.interval = interval);
+        }
+    }
+
     fn step(&mut self) {
+        self.follow_settings();
         if self.app.nudge_requested.swap(false, Relaxed) {
             if self.nudge_once() == 0 {
                 warning!("Aucune fenêtre Roblox à réveiller");
@@ -325,8 +392,8 @@ impl Loop {
                 interval: state.interval,
                 user_idle,
                 roblox_foreground: id == foreground,
-                required_idle: self.app.cfg.user_idle_seconds,
-                force_after: self.app.cfg.force_after_seconds,
+                required_idle: self.app.cfg().user_idle_seconds,
+                force_after: self.app.cfg().force_after_seconds,
             });
             match decision {
                 Decision::Playing => state.last_activity = now,
@@ -391,14 +458,14 @@ impl Loop {
     }
 
     fn interval(&self) -> f64 {
-        self.app.cfg.interval_seconds + self.app.cfg.jitter_seconds * (2.0 * random() - 1.0)
+        self.app.cfg().interval_seconds + self.app.cfg().jitter_seconds * (2.0 * random() - 1.0)
     }
 
     // --- acting ---------------------------------------------------------------
 
     fn nudge(&mut self, ids: &[i64]) {
         let foreground = sys::foreground_window();
-        let give_back = self.app.cfg.restore_focus && !ids.contains(&foreground) && sys::is_window(foreground);
+        let give_back = self.app.cfg().restore_focus && !ids.contains(&foreground) && sys::is_window(foreground);
         let previous = give_back.then_some(foreground);
         for &id in ids {
             let done = self.nudge_window(id, previous);
@@ -431,9 +498,9 @@ impl Loop {
     /// Focus Roblox, act, give the focus back. In stealth mode Roblox stays fully
     /// transparent meanwhile: Roblox only reads input while focused.
     fn nudge_window(&self, id: i64, previous: Option<i64>) -> Result<String, String> {
-        let cfg = &self.app.cfg;
+        let cfg = self.app.cfg();
         let was_minimized = sys::is_minimized(id);
-        let _invisible = self.app.stealth.load(Relaxed).then(|| {
+        let _invisible = cfg.stealth.then(|| {
             sys::set_invisible(id, true);
             Invisible(id)
         });
@@ -460,8 +527,8 @@ impl Loop {
     // --- watchdog & rejoin ----------------------------------------------------
 
     fn watchdog(&mut self, found: &[GameWindow], now: f64) {
-        let rejoin = self.app.cfg.rejoin();
-        let timeout = self.app.cfg.hang_timeout_seconds;
+        let rejoin = self.app.cfg().rejoin();
+        let timeout = self.app.cfg().hang_timeout_seconds;
         let mut hung = HashSet::new();
         for w in found {
             let Some(state) = self.view.windows.get_mut(&w.id) else { continue };
@@ -495,7 +562,7 @@ impl Loop {
             now
         });
         if let Some(place) = rejoin
-            && now - since >= self.app.cfg.rejoin_after_seconds
+            && now - since >= self.app.cfg().rejoin_after_seconds
             && now >= self.next_launch_at
         {
             self.relaunch(place, now);
@@ -521,14 +588,14 @@ impl Loop {
             }
         }
         // Relaunch only when not paused: a disconnect seen during a pause is handled on resume.
-        if !self.view.disconnected || self.app.cfg.rejoin().is_none() || self.app.is_paused() {
+        if !self.view.disconnected || self.app.cfg().rejoin().is_none() || self.app.is_paused() {
             return HashSet::new();
         }
         found.iter().map(|w| w.pid).filter(|pid| self.killed.insert(*pid)).collect()
     }
 
     fn relaunch(&mut self, place: u64, now: f64) {
-        let ghosts = roblox::windowless_pids(&self.app.cfg.process_names);
+        let ghosts = roblox::windowless_pids(&self.app.cfg().process_names);
         if !ghosts.is_empty() {
             info!("Nettoyage de {} processus Roblox sans fenêtre", ghosts.len());
             roblox::kill(&ghosts);
@@ -555,7 +622,7 @@ mod tests {
         let log = folder(name).join("s.log");
         append(&log, "boot\n");
         let mut looper = Loop::new(&App::new(parse(config).unwrap()));
-        looper.logwatch = Some(Loop::log_watcher(&looper.app.cfg, log.parent().unwrap()));
+        looper.logwatch = Some(Loop::log_watcher(&looper.app.cfg(), log.parent().unwrap()));
         (looper, log, vec![GameWindow { id: 1, pid: 42, title: "Roblox".into() }])
     }
 
@@ -579,6 +646,37 @@ mod tests {
         assert_eq!(looper.view.windows[&7].last_activity, 1000.0);
         assert!((420.0..=540.0).contains(&looper.view.windows[&7].interval));
         assert_eq!(looper.view.nudges, 1);
+    }
+
+    #[test]
+    fn settings_apply_at_once_and_are_kept() {
+        let path = folder("change").join("config.toml");
+        std::fs::write(&path, "# mine\ninterval_seconds = 600 # slow\nlaunch_place_id = 7\n").unwrap();
+        let mut cfg = config::load(&path).unwrap();
+        cfg.path = path.clone();
+        cfg.prevent_sleep = false;
+        let mut looper = Loop::new(&App::new(cfg));
+        looper.view.windows.insert(7, WindowState { interval: 600.0, ..Default::default() });
+        let change = |app: &Arc<App>, json: Value| app.change(json.as_object().unwrap());
+
+        change(&looper.app, json!({ "interval_seconds": 180, "place_id": null, "prevent_sleep": false })).unwrap();
+        looper.follow_settings();
+        assert!((120.0..=240.0).contains(&looper.view.windows[&7].interval), "the wait under way changes too");
+        assert_eq!(looper.app.cfg().place_id, None, "the old name of the setting is gone as well");
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.starts_with("# mine\ninterval_seconds = 180 # slow\n"), "{text}");
+
+        for wrong in [
+            json!({ "interval_seconds": 5000 }),
+            json!({ "actions": [] }),
+            json!({ "process_names": ["explorer.exe"] }),
+            json!({ "discord_webhook": "https://evil.example/api/webhooks/1/x" }),
+            json!({ "stealth": false, "nope": 1 }),
+        ] {
+            assert!(change(&looper.app, wrong.clone()).is_err(), "{wrong}");
+        }
+        assert!(looper.app.cfg().stealth, "all or nothing");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
     }
 
     #[test]

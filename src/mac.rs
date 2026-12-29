@@ -349,12 +349,12 @@ pub fn idle_seconds() -> f64 {
 }
 
 /// Blocks, calling `on_press` at each press of F<number>; false if unavailable.
-pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> bool {
+pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), wanted: &dyn Fn() -> bool, ready: Sender<()>) -> bool {
     let Some(&code) = F_KEYS.get(number as usize - 1) else { return false };
     let _ = ready.send(());
     // shortcut: polled 50×/s, a tap shorter than 20 ms can be missed; a real listener needs an AppKit main loop
     let mut was_down = false;
-    loop {
+    while wanted() {
         let down = unsafe { CGEventSourceKeyState(HID_STATE, code) };
         if down && !was_down {
             on_press();
@@ -362,6 +362,7 @@ pub fn hotkey_loop(number: u32, on_press: &dyn Fn(), ready: Sender<()>) -> bool 
         was_down = down;
         sleep(0.02);
     }
+    true
 }
 
 // --- The rest ----------------------------------------------------------------------
