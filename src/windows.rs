@@ -183,6 +183,23 @@ pub fn dashboard_window() -> Option<i64> {
     top_level_windows().into_iter().find(ours).map(|w| w as i64)
 }
 
+/// Takes away the borders to drag. The next move of the window applies it.
+pub fn fix_size(id: i64) {
+    unsafe {
+        let style = GetWindowLongW(hwnd(id), GWL_STYLE) as u32;
+        SetWindowLongW(hwnd(id), GWL_STYLE, (style & !(WS_THICKFRAME | WS_MAXIMIZEBOX)) as i32);
+    }
+}
+
+/// Edge draws its maximize button whatever the style says.
+pub fn unmaximize(id: i64) {
+    unsafe {
+        if IsZoomed(hwnd(id)) != 0 {
+            ShowWindow(hwnd(id), SW_RESTORE);
+        }
+    }
+}
+
 /// Size a window (logical pixels) and put it above the notification area.
 pub fn dock_bottom_right(id: i64, width: i32, height: i32) {
     unsafe {
@@ -195,7 +212,7 @@ pub fn dock_bottom_right(id: i64, width: i32, height: i32) {
         let mut area: RECT = zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut area).cast(), 0);
         let (w, h, margin) = (width * dpi / 96, height * dpi / 96, 12 * dpi / 96);
-        SetWindowPos(hwnd(id), null_mut(), area.right - w - margin, area.bottom - h - margin, w, h, SWP_NOZORDER);
+        SetWindowPos(hwnd(id), null_mut(), area.right - w - margin, area.bottom - h - margin, w, h, SWP_NOZORDER | SWP_FRAMECHANGED);
     }
 }
 

@@ -390,6 +390,16 @@ function Settings({ s, open, error, save, fail, onClose, onFile }) {
 
 const MAIN = { ready: ["bolt", "Act now"], busy: ["spin", "Acting"], done: ["check", "Done"], failed: ["cross", "Failed"] };
 
+/** Made for this size (WINDOW_SIZE in dashboard.rs). Only in a window of its own: never resize someone's browser. */
+function keepSize() {
+  if (matchMedia("(display-mode: browser)").matches) return;
+  if (Math.abs(outerWidth - 356) <= 2 && Math.abs(outerHeight - 268) <= 2) return;
+  resizeTo(356, 268); // does nothing to a maximized window
+  fetch("/api/unmaximize", { method: "POST", headers: { "X-RAFK": "1" } }).catch(() => {});
+}
+let resized;
+for (const event of ["load", "resize"]) addEventListener(event, () => { clearTimeout(resized); resized = setTimeout(keepSize, 120); });
+
 function App() {
   const [s, setState] = useState(undefined);
   const [open, setOpen] = useState(false);
@@ -397,6 +407,7 @@ function App() {
   const [main, setMain] = useState("ready");
   const clicks = useRef({ last: 0, pending: 0 });
   const wait = useRef(null);
+  const page = useRef(null);
 
   const ask = async (path, options, isCurrent) => {
     let state = null;
@@ -405,6 +416,8 @@ function App() {
       if (!answer.ok) return setError((await answer.text()) || "Failed");
       state = await answer.json();
     } catch { /* RAFK is gone */ }
+    if (state && page.current && page.current !== state.page) return location.reload(); // RAFK was updated
+    page.current = state?.page ?? page.current;
     if (isCurrent()) setState(state);
   };
   // A click shows at once. Until RAFK has answered it, what the polls read is out of date.

@@ -180,6 +180,7 @@ impl App {
         });
         json!({
             "version": crate::VERSION,
+            "page": crate::dashboard::page_id(),
             "platform": std::env::consts::OS,
             "paused": self.is_paused(),
             "stealth": cfg.stealth && sys::can_hide(),

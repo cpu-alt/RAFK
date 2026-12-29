@@ -1,4 +1,5 @@
 //! Local dashboard: a small web page served on 127.0.0.1, opened as an app window.
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::process::{Command, Stdio};
@@ -13,6 +14,7 @@ const PREACT: &[u8] = include_bytes!("../assets/preact.js");
 const ICON: &[u8] = include_bytes!("../assets/rafk.ico");
 const MAX_REQUEST: usize = 16 * 1024;
 /// Outer size of the window, in logical pixels: just fits the compact page.
+/// Also in dashboard.html, which goes back to it.
 const WINDOW_SIZE: (i32, i32) = (356, 268);
 
 pub fn url(port: u16) -> String {
@@ -129,6 +131,8 @@ fn respond(request: &str, app: &Arc<App>, port: u16) -> Response {
                         return Response { body: why.into_bytes(), ..refuse("400 Bad Request") };
                     }
                 }
+                #[cfg(windows)]
+                "/api/unmaximize" => sys::dashboard_window().into_iter().for_each(sys::unmaximize),
                 "/api/file" => config::edit(&app.cfg().path),
                 "/api/quit" => return Response { quit: true, ..state() },
                 _ => return refuse("404 Not Found"),
@@ -163,7 +167,15 @@ pub fn send_action(port: u16, action: &str) -> bool {
     ask(port, "POST", &format!("/api/{action}")).is_ok()
 }
 
+/// Changes with the page: one left open during an update knows it must reload.
+pub fn page_id() -> String {
+    let mut hasher = DefaultHasher::new();
+    PAGE.hash(&mut hasher);
+    format!("{:x}", hasher.finish())
+}
+
 /// A small panel of its own if a browser with an app mode is installed, else a tab.
+/// Returns once it is in place, which can take seconds.
 pub fn open(port: u16) {
     let url = url(port);
     #[cfg(windows)]
@@ -185,7 +197,7 @@ pub fn open(port: u16) {
     }
     #[cfg(windows)]
     if opened {
-        std::thread::spawn(place_when_open);
+        place_when_open();
     }
 }
 
@@ -194,6 +206,7 @@ pub fn open(port: u16) {
 fn place_when_open() {
     for _ in 0..100 {
         if let Some(window) = sys::dashboard_window() {
+            sys::fix_size(window);
             sys::dock_bottom_right(window, WINDOW_SIZE.0, WINDOW_SIZE.1);
             sys::focus_window(window);
             return;

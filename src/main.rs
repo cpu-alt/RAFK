@@ -109,7 +109,7 @@ fn run(cfg: Config, open: bool) -> u8 {
             return 3;
         }
         if open {
-            dashboard::open(port);
+            std::thread::spawn(move || dashboard::open(port));
         }
     }
     #[cfg(windows)] // elsewhere the dashboard has its own Quit button

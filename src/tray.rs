@@ -118,7 +118,7 @@ unsafe fn menu(window: HWND, tray: &Tray) {
         PostMessageW(window, WM_NULL, 0, 0);
         DestroyMenu(menu);
         match choice as usize {
-            OPEN => dashboard::open(tray.port),
+            OPEN => open(tray.port),
             PAUSE => tray.app.toggle_pause(),
             NUDGE => tray.app.request_nudge(),
             QUIT => tray.app.stop(),
@@ -127,11 +127,16 @@ unsafe fn menu(window: HWND, tray: &Tray) {
     }
 }
 
+/// The icon must keep answering meanwhile.
+fn open(port: u16) {
+    std::thread::spawn(move || dashboard::open(port));
+}
+
 unsafe extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     let Some(tray) = TRAY.get() else { return unsafe { DefWindowProcW(window, message, w, l) } };
     match message {
         WM_TRAY => match l as u32 & 0xFFFF {
-            WM_LBUTTONUP => dashboard::open(tray.port),
+            WM_LBUTTONUP => open(tray.port),
             WM_RBUTTONUP => unsafe { menu(window, tray) },
             _ => {}
         },
