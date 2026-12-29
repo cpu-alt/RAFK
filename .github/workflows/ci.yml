@@ -3,7 +3,14 @@ name: CI
 on:
   push:
     branches: [main, "claude/**"]
+    tags: ["v*"]
   pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   test:
@@ -11,38 +18,30 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        python-version: ["3.11", "3.14"]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: ${{ matrix.python-version }}
-      - name: Unit tests
-        run: python -m unittest discover -s tests -v
-      - name: Installed command
-        run: |
-          pip install .
-          rafk --version
-          rafk --help
-      - name: Launcher
-        if: runner.os != 'Windows'
-        run: ./RAFK.command --version
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
 
-  # Real windows, real keys: tests/live.py
+  # Real windows, real keys: examples/live.rs
   live:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
-      - run: python tests/live.py
+      - run: cargo build --locked --example live
+      - name: Live check
+        timeout-minutes: 5
+        run: target/debug/examples/live
 
   live-linux:
     strategy:
@@ -51,7 +50,7 @@ jobs:
         include:
           - desktop: x11
             packages: xvfb openbox picom
-            run: xvfb-run -a sh -c 'openbox & picom --backend xrender & sleep 2; python3 tests/live.py'
+            run: xvfb-run -a sh -c 'openbox & picom --backend xrender & sleep 2; target/debug/examples/live'
           - desktop: sway
             packages: sway foot xwayland
             run: sh tests/live-sway.sh
@@ -59,7 +58,7 @@ jobs:
             packages: mutter xwayland libglib2.0-bin foot
             run: >-
               XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
-              mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
+              mutter --headless --wayland --virtual-monitor 1280x720 -- target/debug/examples/live
           - desktop: kde
             packages: kwin-wayland xwayland foot
             run: sh tests/live-kde.sh
@@ -70,16 +69,17 @@ jobs:
             packages: mutter xwayland libglib2.0-bin foot
             run: >-
               LIVE_USER_TERMINAL=foot XDG_CURRENT_DESKTOP=GNOME dbus-run-session --
-              mutter --headless --wayland --virtual-monitor 1280x720 -- python3 tests/live.py
+              mutter --headless --wayland --virtual-monitor 1280x720 -- target/debug/examples/live
     name: live (${{ matrix.desktop }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - run: cargo build --locked --examples
       - name: Install the desktop
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends python3-tk libxtst6 libxss1 ${{ matrix.packages }}
+          sudo apt-get install -yq --no-install-recommends python3-tk ${{ matrix.packages }}
       - name: Live check
         timeout-minutes: 5
         run: |
@@ -89,4 +89,76 @@ jobs:
         if: matrix.desktop == 'x11'
         run: |
           sudo modprobe uinput || sudo apt-get install -yq "linux-modules-extra-$(uname -r)" && sudo modprobe uinput
-          sudo python3 tests/live_uinput.py
+          sudo target/debug/examples/live_uinput
+
+  # The files people download.
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            file: RAFK.exe
+          - os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            file: RAFK-macos.zip
+          - os: ubuntu-latest
+            targets: x86_64-unknown-linux-musl
+            file: RAFK-linux.tar.gz
+    name: package (${{ matrix.file }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          rustup target add ${{ matrix.targets }}
+          for target in ${{ matrix.targets }}; do cargo build --locked --release --target "$target"; done
+      - name: Windows
+        if: runner.os == 'Windows'
+        run: |
+          cp target/x86_64-pc-windows-msvc/release/rafk.exe RAFK.exe
+          ./RAFK.exe --version | grep "rafk "
+      - name: macOS
+        if: runner.os == 'macOS'
+        run: |
+          lipo -create -output RAFK target/*-apple-darwin/release/rafk
+          codesign --force --sign - RAFK
+          ./RAFK --version
+          arch -x86_64 ./RAFK --version || echo "no Rosetta here"
+          zip RAFK-macos.zip RAFK
+      - name: Linux
+        if: runner.os == 'Linux'
+        run: |
+          cp target/x86_64-unknown-linux-musl/release/rafk rafk
+          ldd rafk 2>&1 | grep -E "statically linked|not a dynamic"
+          docker run --rm -v "$PWD/rafk:/rafk" debian:10-slim /rafk --version
+          tar czf RAFK-linux.tar.gz rafk
+      - run: ls -l ${{ matrix.file }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, live, live-linux, package]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          merge-multiple: true
+          path: files
+      - run: |
+          (cd files && sha256sum * | tee SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" files/* --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
