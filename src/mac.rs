@@ -317,6 +317,12 @@ pub fn launch(uri: &str) -> Result<(), String> {
     if unix::succeeds(&["/usr/bin/open", uri]) { Ok(()) } else { Err(format!("aucune application n'ouvre {uri}")) }
 }
 
+/// Opens a text file in the default text editor.
+pub fn edit(path: &Path) -> Result<(), String> {
+    let path = path.to_string_lossy();
+    if unix::succeeds(&["/usr/bin/open", "-t", &path]) { Ok(()) } else { Err("aucun éditeur de texte".into()) }
+}
+
 // --- Input -----------------------------------------------------------------------
 
 fn post_key(code: u16, down: bool) -> bool {

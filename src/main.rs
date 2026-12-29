@@ -152,6 +152,7 @@ fn start(args: Args) -> u8 {
         }
     };
     cfg.place_id = args.place.or(cfg.place_id);
+    cfg.path = std::path::absolute(&path).unwrap_or(path);
     match args.task {
         Task::List => list_windows(&cfg),
         Task::Send(action) => {

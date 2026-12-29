@@ -214,6 +214,11 @@ pub fn launch(uri: &str) -> Result<(), String> {
     detach(&[&["flatpak", "run"], options, &[SOBER, "--", uri]].concat())
 }
 
+/// Opens a text file in the default editor.
+pub fn edit(path: &Path) -> Result<(), String> {
+    detach(&["xdg-open", &path.to_string_lossy()])
+}
+
 // --- Input -----------------------------------------------------------------------
 
 const EV_SYN: u16 = 0;

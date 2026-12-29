@@ -443,8 +443,13 @@ impl Loop {
         sleep(0.15);
         let spec = &cfg.actions[(random() * cfg.actions.len() as f64) as usize % cfg.actions.len()];
         let done = actions::run(spec);
+        // Another window came to the front meanwhile: it got the keys, not Roblox.
+        let kept_focus = sys::foreground_window() == id;
         if was_minimized && cfg.restore_minimized {
             sys::minimize_window(id);
+        }
+        if !kept_focus {
+            return Err("Roblox a perdu le premier plan pendant l'action".into());
         }
         if let Some(previous) = previous {
             sys::focus_window(previous);
@@ -572,7 +577,7 @@ mod tests {
         assert_eq!(looper.view.nudges, 0);
         looper.after_nudge(7, true, 1000.0);
         assert_eq!(looper.view.windows[&7].last_activity, 1000.0);
-        assert!((540.0..=660.0).contains(&looper.view.windows[&7].interval));
+        assert!((420.0..=540.0).contains(&looper.view.windows[&7].interval));
         assert_eq!(looper.view.nudges, 1);
     }
 

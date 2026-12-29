@@ -7,9 +7,7 @@ fn curl() -> Command {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // The full path: Windows would otherwise look for curl.exe next to RAFK.exe first.
-        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-        let mut command = Command::new(std::path::Path::new(&root).join(r"System32\curl.exe"));
+        let mut command = Command::new(crate::sys::system32("curl.exe"));
         command.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
         command
     }

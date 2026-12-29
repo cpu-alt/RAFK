@@ -1,7 +1,7 @@
 //! Windows backend: the Win32 calls RAFK needs. A window id is its HWND.
 use std::ffi::c_void;
 use std::mem::{size_of, zeroed};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::Sender;
@@ -254,6 +254,18 @@ pub fn terminate_process(pid: u32) -> bool {
 pub fn launch(uri: &str) -> Result<(), String> {
     let result = unsafe { ShellExecuteW(null_mut(), null(), wide(uri).as_ptr(), null(), null(), SW_SHOWNORMAL) } as isize;
     if result > 32 { Ok(()) } else { Err(format!("ShellExecute {result}")) }
+}
+
+/// A program that comes with Windows, by its full path: Windows would otherwise look
+/// for it next to RAFK.exe first.
+pub(crate) fn system32(program: &str) -> PathBuf {
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    Path::new(&root).join("System32").join(program)
+}
+
+/// Opens a text file. Not `launch`: no program is registered for .toml files.
+pub fn edit(path: &Path) -> Result<(), String> {
+    std::process::Command::new(system32("notepad.exe")).arg(path).spawn().map(drop).map_err(|e| e.to_string())
 }
 
 // --- Input -----------------------------------------------------------------------

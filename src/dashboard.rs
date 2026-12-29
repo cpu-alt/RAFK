@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::app::App;
-use crate::sys;
+use crate::{config, sys};
 
 const PAGE: &[u8] = include_bytes!("../assets/dashboard.html");
 const ICON: &[u8] = include_bytes!("../assets/rafk.ico");
@@ -101,6 +101,7 @@ fn respond(request: &str, app: &App, port: u16) -> Response {
                 "/api/pause" => app.toggle_pause(),
                 "/api/nudge" => app.request_nudge(),
                 "/api/stealth" => app.toggle_stealth(),
+                "/api/settings" => config::edit(&app.cfg.path),
                 "/api/quit" => return Response { quit: true, ..state() },
                 _ => return refuse("404 Not Found"),
             }

@@ -1,10 +1,11 @@
-# Copie ce fichier en config.toml et adapte-le.
-# Tout est optionnel : sans config.toml, ces valeurs par défaut sont utilisées.
+# Réglages de RAFK : enregistre ce fichier, puis quitte et relance RAFK pour les appliquer.
+# Tout est optionnel : une ligne absente garde sa valeur par défaut.
 
 # --- Anti-AFK ---------------------------------------------------------------
 
-# Roblox déconnecte après 20 min (1200 s) sans input.
-interval_seconds = 600        # une action toutes les ~10 min
+# Roblox déconnecte après 20 min (1200 s) sans input. Reste sous 9 min : si Roblox rate
+# une action, la suivante passe encore à temps.
+interval_seconds = 480        # une action toutes les ~8 min
 jitter_seconds = 60           # ± aléatoire pour ne pas être trop régulier
 
 # Actions tirées au hasard à chaque fois :

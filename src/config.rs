@@ -1,4 +1,6 @@
-use std::path::Path;
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -6,10 +8,14 @@ use crate::{actions, hotkey, sys};
 
 /// Roblox disconnects after 20 minutes without input.
 pub const ROBLOX_KICK_SECONDS: f64 = 1200.0;
+const EXAMPLE: &str = include_str!("../config.example.toml");
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// The file it comes from, which may not exist.
+    #[serde(skip)]
+    pub path: PathBuf,
     pub interval_seconds: f64,
     pub jitter_seconds: f64,
     pub actions: Vec<String>,
@@ -41,7 +47,9 @@ fn strings(items: &[&str]) -> Vec<String> {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            interval_seconds: 600.0,
+            path: PathBuf::new(),
+            // Roblox can miss an action: twice this must fit before the kick.
+            interval_seconds: 480.0,
             jitter_seconds: 60.0,
             actions: strings(&["jump", "camera"]),
             user_idle_seconds: 30.0,
@@ -140,7 +148,24 @@ pub fn load(path: &Path) -> Result<Config, String> {
     if !path.exists() {
         return Ok(Config::default());
     }
-    parse(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)
+    parse(&fs::read_to_string(path).map_err(|e| e.to_string())?)
+}
+
+fn create_if_missing(path: &Path) -> io::Result<()> {
+    if path.exists() {
+        return Ok(());
+    }
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    File::create_new(path)?.write_all(EXAMPLE.as_bytes())
+}
+
+/// Opens the settings in a text editor, all of them written down the first time.
+pub fn edit(path: &Path) {
+    if let Err(e) = create_if_missing(path).map_err(|e| e.to_string()).and_then(|()| sys::edit(path)) {
+        warning!("Impossible d'ouvrir les réglages ({} : {e})", path.display());
+    }
 }
 
 #[cfg(test)]
@@ -154,9 +179,25 @@ mod tests {
 
     #[test]
     fn the_example_is_the_defaults() {
-        let example = parse(include_str!("../config.example.toml")).unwrap();
+        let example = parse(EXAMPLE).unwrap();
         assert_eq!(format!("{example:?}"), format!("{:?}", Config::default()));
         Config::default().validate().unwrap();
+    }
+
+    #[test]
+    fn one_missed_action_is_not_a_kick() {
+        let cfg = Config::default();
+        assert!(2.0 * (cfg.interval_seconds + cfg.jitter_seconds) < ROBLOX_KICK_SECONDS);
+    }
+
+    #[test]
+    fn settings_are_created_once() {
+        let path = crate::logwatch::tests::folder("settings").join("new/config.toml");
+        create_if_missing(&path).unwrap();
+        load(&path).unwrap();
+        fs::write(&path, "place_id = 42").unwrap();
+        create_if_missing(&path).unwrap();
+        assert_eq!(load(&path).unwrap().place_id, Some(42), "the user's settings are kept");
     }
 
     #[test]

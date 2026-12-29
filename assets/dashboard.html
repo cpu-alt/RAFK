@@ -80,8 +80,10 @@
   .count { color: var(--muted); font-variant-numeric: tabular-nums; }
   .bump { display: inline-block; animation: bump .45s var(--spring); }
   @keyframes bump { 40% { transform: scale(1.25); color: var(--text); } }
-  .quit { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
-  .quit:hover { color: var(--red); }
+  .link { padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .link:hover { color: var(--text); }
+  #settings { margin-left: auto; }
+  #quit:hover { color: var(--red); }
   [hidden] { display: none !important; }
   .switch {
     position: relative; width: 30px; height: 17px; border-radius: 99px; border: 0; padding: 0;
@@ -130,7 +132,8 @@
 
 <footer>
   <label id="stealth-row"><button class="switch" id="stealth" type="button" role="switch" aria-checked="true"></button>Stealth mode</label>
-  <button class="quit" id="quit" type="button" hidden>Quit RAFK</button>
+  <button class="link" id="settings" type="button">Settings</button>
+  <button class="link" id="quit" type="button" hidden>Quit RAFK</button>
 </footer>
 
 <div class="offline" role="alert"><strong>RAFK is not running</strong><span>Start RAFK again</span></div>
@@ -249,6 +252,7 @@ $("nudge").addEventListener("click", () => {
 });
 $("pause").addEventListener("click", () => act("pause"));
 $("stealth").addEventListener("click", () => act("stealth"));
+$("settings").addEventListener("click", () => act("settings"));
 $("quit").addEventListener("click", () => act("quit"));
 
 poll();
