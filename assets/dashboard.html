@@ -127,7 +127,7 @@
     background: #232836; color: var(--text); font-size: 11.5px; box-shadow: 0 6px 18px rgb(0 0 0 / .45); pointer-events: none;
     opacity: 0; translate: 0 5px; transition: opacity .18s, translate .3s var(--smooth);
   }
-  .btn[data-tip]:hover::after, .btn[data-tip]:focus-visible::after { opacity: 1; translate: 0; transition-delay: .25s; }
+  :root[data-tips="mouse"] .btn[data-tip]:hover::after, :root[data-tips="keys"] .btn[data-tip]:focus-visible::after { opacity: 1; translate: 0; transition-delay: .25s; }
   .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .icon.solid { fill: currentColor; stroke-width: 1; }
   .icon.solid path { transition: d .45s var(--smooth); }
@@ -512,6 +512,12 @@ addEventListener("pointermove", (e) => {
   document.documentElement.style.setProperty("--x", `${e.clientX}px`);
   document.documentElement.style.setProperty("--y", `${e.clientY}px`);
 });
+// Tips only follow a moving mouse or the Tab key: a clicked button keeps the focus, and its tip stayed on screen.
+const tips = (by) => () => { document.documentElement.dataset.tips = by; };
+addEventListener("pointermove", (e) => tips(e.pointerType === "mouse" ? "mouse" : "")());
+addEventListener("keydown", (e) => tips(e.key === "Tab" ? "keys" : "")());
+for (const type of ["pointerdown", "blur"]) addEventListener(type, tips(""));
+document.documentElement.addEventListener("pointerleave", tips(""));
 render(html`<${App} />`, document.body);
 </script>
 </body>
